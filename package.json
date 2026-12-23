@@ -1,0 +1,35 @@
+{
+  "name": "ambiyans-dev",
+  "version": "0.11.2",
+  "private": true,
+  "description": "Çalan şarkıya göre renk alan masaüstü müzik ambiyans uygulaması",
+  "author": "Enes Uçar",
+  "repository": "github:enesucar1612/ambiyans",
+  "scripts": {
+    "start": "electron app",
+    "build:room": "esbuild room-src/room.src.js --bundle --minify --format=iife --target=chrome128 --outfile=app/ui/room.js",
+    "dist:win": "electron-builder --win",
+    "dist:mac": "electron-builder --mac"
+  },
+  "devDependencies": {
+    "electron": "33.4.11",
+    "electron-builder": "25.1.8",
+    "esbuild": "^0.28.2",
+    "three": "^0.187.0"
+  },
+  "build": {
+    "appId": "com.ambiyans.app",
+    "productName": "Ambiyans",
+    "directories": { "app": "app", "output": "dist" },
+    "asar": false,
+    "electronLanguages": ["en-US", "tr"],
+    "win": { "target": [{ "target": "nsis", "arch": ["x64"] }], "icon": "build/icon.ico" },
+    "nsis": { "oneClick": true, "perMachine": false, "artifactName": "Ambiyans-Kurulum.exe" },
+    "mac": {
+      "target": [{ "target": "zip", "arch": ["universal"] }],
+      "icon": "build/icon.icns",
+      "identity": null,
+      "extendInfo": { "NSAppleEventsUsageDescription": "Ambiyans, çalan şarkıyı görmek ve kontrol etmek için Spotify ve Müzik uygulamalarıyla konuşur." }
+    }
+  }
+}

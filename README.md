@@ -1,0 +1,82 @@
+# Ambiyans
+
+Spotify'da çalan şarkıyı algılayıp masaüstünü o şarkıya göre değiştiren müzik uygulaması. Renkler, arka plan ve senkron sözler albüm kapağına göre anında değişir. Hesap girişi ya da API anahtarı gerekmez.
+
+![Tam ekran modu](docs/tam-ekran.jpg)
+
+*Ekran görüntülerindeki kapaklar, şarkı ve sözler bu tanıtım için üretildi.*
+
+## Özellikler
+
+- **Otomatik algılama:** Çalan şarkı Windows'un medya oturumundan okunur, Spotify'a giriş yapmak gerekmez.
+- **Senkron sözler:** Kelime kelime vurgulanan 11 söz animasyonu, 13 yazı tipi.
+- **Kapaktan renk paleti:** Arayüz renkleri ve bulanık arka plan her şarkıda kapaktan hesaplanır.
+- **Widget:** Kare, yatay, dikey ve bar şekilleri. Görev çubuğunun üstünde durabilir.
+- **Canlı duvar kağıdı:** Kapak ve sözler masaüstü simgelerinin arkasında oynar.
+- **Hareketli kapak:** Apple Music'te hareketli kapağı olan albümlerde kapak videosu gösterilir.
+- **3 boyutlu plak odası:** Dinlenen albümler bir plak kasasında birikir, pikaba takılan plak Spotify'da çalar.
+
+| Ana pencere | Ayarlar |
+|---|---|
+| ![Ana pencere](docs/ana-pencere.jpg) | ![Ayarlar](docs/ayarlar.jpg) |
+
+![Widget şekilleri](docs/widget.png)
+
+![Plak odası](docs/plak-odasi.jpg)
+
+## Teknolojiler
+
+| Katman | Kullanılan |
+|---|---|
+| Masaüstü | Electron, Node.js |
+| Arayüz | HTML, CSS, JavaScript (çatı yok), Canvas 2D |
+| 3D | Three.js / WebGL, esbuild |
+| Windows | PowerShell, C#, WinRT medya oturumu (GSMTC), Win32 API |
+| macOS | AppleScript |
+| Veri | LRCLIB, Deezer, iTunes, MusicBrainz |
+
+## Nasıl çalışıyor?
+
+```
+Spotify ──► media.ps1 (WinRT + C#) ──JSON──► main.js ──IPC──► pencereler
+                                               │              (ana, tam ekran, widget, üst bar,
+                                               │               duvar kağıdı, plak odası)
+                                               └──► söz, kapak ve video servisleri
+```
+
+- **Hızlı şarkı algılama:** Medya bilgisini sürekli sorgulamak yerine küçük bir C# yardımcısı Spotify penceresinin başlığını izler. Başlık değişince medya bilgisi hemen okunur.
+- **Doğru kapak:** İnternetten bulunan yüksek çözünürlüklü kapak, Spotify'ın verdiği küçük kapakla görsel olarak karşılaştırılır. Uyuşmuyorsa kullanılmaz.
+- **Kaynak kullanımı:** Görünmeyen pencereler dondurulur, müzik durunca animasyonlar ve videolar durur. Plak odası yalnızca açıkken çalışır.
+- **Duvar kağıdı:** Pencere, Win32 ile masaüstü simgelerinin arkasındaki katmana yerleştirilir.
+
+## Çalıştırma
+
+Node.js 20 veya üstü gerekir. Windows 10 / 11 için geliştirildi. macOS desteği deneysel, gerçek bir cihazda henüz denenmedi.
+
+```bash
+git clone https://github.com/enesucar1612/ambiyans.git
+cd ambiyans
+npm install
+npm start
+```
+
+Kurulum dosyası üretmek için `npm run dist:win`, plak odasını yeniden derlemek için `npm run build:room`.
+
+## Klasörler
+
+```
+app/        uygulama: ana süreç, Windows yardımcıları, arayüz (ui/)
+room-src/   plak odasının Three.js kaynak kodu
+build/      uygulama simgeleri
+docs/       ekran görüntüleri
+```
+
+## Notlar
+
+- Fikir olarak [Needle](https://needlemac.com) uygulamasından esinlenildi, kod sıfırdan yazıldı.
+- Spotify, Apple ve Deezer ile bir bağlantısı yoktur. Marka ve kapak hakları sahiplerine aittir.
+- `app/ui/fonts` içindeki yazı tipleri SIL Open Font License ile dağıtılır.
+
+---
+
+**English:** Ambiyans is a desktop music companion for Windows, built with Electron, PowerShell/C# and Three.js. It detects the song playing in Spotify without any login and shows synced lyrics, cover-based colors, a resizable widget, a live wallpaper and a 3D record room.

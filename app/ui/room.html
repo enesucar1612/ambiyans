@@ -1,0 +1,214 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+<meta charset="utf-8">
+<title>Ambiyans · Plak Odası</title>
+<link rel="stylesheet" href="base.css">
+<style>
+:root { --ff: var(--font); }
+html, body { background: #07060c; overflow: hidden; }
+button, input { font-family: var(--ff); }
+#c { position: fixed; inset: 0; width: 100vw; height: 100vh; display: block; outline: none; }
+/* açılışta odaya yavaşça girilir */
+#veil { position: fixed; inset: 0; background: #07060c; z-index: 50; pointer-events: none; animation: veil 1.6s .2s ease forwards; }
+@keyframes veil { to { opacity: 0; } }
+.ui { position: fixed; z-index: 5; }
+.pane { background: linear-gradient(140deg, rgb(22 20 30 / .62), rgb(10 9 14 / .5)); backdrop-filter: blur(18px) saturate(1.3); border: 1px solid rgb(255 255 255 / .09); border-radius: 18px; box-shadow: 0 18px 50px -20px rgb(0 0 0 / .7); }
+/* hafif mod ya da ekran kartı hızlandırması yok: cam bulanıklığı yerine biraz daha koyu, düz panel */
+.lite .pane, .softgl .pane { background: linear-gradient(140deg, rgb(22 20 30 / .88), rgb(10 9 14 / .82)); }
+.softgl .pane, .softgl #tip { backdrop-filter: none; }
+/* üst: oda seçimi */
+#top { top: 18px; left: 50%; transform: translateX(-50%); display: flex; gap: 4px; padding: 5px; border-radius: 99px; }
+#rooms { display: flex; gap: 4px; }
+#rooms button { padding: 8px 16px; border-radius: 99px; font: 600 13px/1 var(--ff); color: rgb(255 255 255 / .7); transition: background .25s, color .25s; }
+#rooms button:hover { color: #fff; background: rgb(255 255 255 / .07); }
+#rooms button[aria-pressed=true] { background: var(--c1, #fff); color: var(--on, #111); }
+/* sağ üst araçlar */
+#tools { top: 18px; right: 18px; display: flex; gap: 6px; padding: 5px; border-radius: 99px; }
+.ib { width: 38px; height: 38px; border-radius: 50%; display: grid; place-items: center; color: rgb(255 255 255 / .85); transition: background .2s, transform .15s; }
+.ib:hover { background: rgb(255 255 255 / .12); color: #fff; }
+.ib:active { transform: scale(.9); }
+.ib svg { width: 19px; height: 19px; fill: currentColor; }
+.ib[aria-pressed=false] { opacity: .45; }
+/* sol üst başlık */
+#brand { top: 22px; left: 24px; font: 700 13px/1.2 var(--ff); letter-spacing: .22em; text-transform: uppercase; color: rgb(255 255 255 / .55); }
+#brand small { display: block; font-weight: 500; letter-spacing: .05em; text-transform: none; color: rgb(255 255 255 / .35); margin-top: 4px; }
+/* sol alt: çalan şarkı */
+#np { left: 18px; top: 18px; width: 330px; padding: 14px; display: grid; grid-template-columns: 64px 1fr; gap: 6px 14px; align-items: center; }
+#np .cover { width: 64px; height: 64px; border-radius: 10px; grid-row: span 2; box-shadow: 0 8px 20px -8px #000; }
+#np .tx { min-width: 0; }
+#np .t { font: 700 15px/1.25 var(--ff); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+#np .a { font-size: 12.5px; color: rgb(255 255 255 / .6); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; margin-top: 2px; }
+#np .ctr { justify-content: flex-start; gap: 4px; }
+#np .ctr button { width: 34px; height: 34px; }
+#np .ctr .pp { width: 38px; height: 38px; }
+#np .ctr svg { width: 18px; height: 18px; }
+#np .bar { grid-column: 1 / -1; }
+/* sağ alt: kasa */
+#crate { right: 20px; bottom: 20px; width: 300px; padding: 14px 14px 12px; }
+#crate h4 { font: 700 11px/1 var(--ff); letter-spacing: .18em; text-transform: uppercase; color: rgb(255 255 255 / .45); margin: 0 0 10px; display: flex; justify-content: space-between; }
+#cTitle { font: 700 15px/1.25 var(--ff); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+#cArtist { font-size: 12.5px; color: rgb(255 255 255 / .6); margin-top: 2px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+#cSrc { font-size: 10.5px; padding: 3px 7px; border-radius: 99px; background: rgb(255 255 255 / .08); color: rgb(255 255 255 / .55); letter-spacing: 0; text-transform: none; font-weight: 600; }
+.crow { display: flex; align-items: center; gap: 6px; margin-top: 12px; }
+.crow .ib { width: 34px; height: 34px; }
+.put { flex: 1; height: 36px; border-radius: 99px; background: var(--c1, #fff); color: var(--on, #111); font: 700 13px/1 var(--ff); transition: filter .2s, transform .15s; }
+.put:hover { filter: brightness(1.08); }
+.put:active { transform: scale(.97); }
+#empty { font-size: 13px; line-height: 1.5; color: rgb(255 255 255 / .7); }
+#empty b { color: #fff; }
+.hint { font-size: 11px; color: rgb(255 255 255 / .38); margin-top: 10px; line-height: 1.45; }
+/* link ekleme */
+#addBox { top: 70px; right: 18px; width: 360px; padding: 14px; }
+#addBox label { font: 700 11px/1 var(--ff); letter-spacing: .16em; text-transform: uppercase; color: rgb(255 255 255 / .5); }
+#addBox .row { display: flex; gap: 8px; margin-top: 10px; }
+#link { flex: 1; min-width: 0; height: 38px; border-radius: 12px; padding: 0 12px; background: rgb(0 0 0 / .35); border: 1px solid rgb(255 255 255 / .12); color: #fff; font: 13px var(--ff); outline: none; }
+#link:focus { border-color: rgb(255 255 255 / .35); }
+#addGo { height: 38px; padding: 0 16px; border-radius: 12px; background: #fff; color: #111; font: 700 13px var(--ff); }
+#addGo:disabled { opacity: .6; }
+#addMsg { font-size: 12px; color: #ffb0a0; margin-top: 8px; min-height: 1em; }
+#addBox p { font-size: 11.5px; line-height: 1.5; color: rgb(255 255 255 / .45); margin: 8px 0 0; }
+/* menü */
+#menu { top: 70px; right: 18px; width: 300px; padding: 8px; }
+.mrow { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 10px 10px; border-radius: 12px; font-size: 13px; }
+.mrow small { display: block; color: rgb(255 255 255 / .45); font-size: 11.5px; margin-top: 3px; }
+.sw { width: 40px; height: 24px; border-radius: 99px; background: rgb(255 255 255 / .18); position: relative; flex: none; transition: background .2s; }
+.sw::after { content: ''; position: absolute; top: 3px; left: 3px; width: 18px; height: 18px; border-radius: 50%; background: #fff; transition: transform .2s; }
+.sw[aria-checked=true] { background: var(--c1, #8af); }
+.sw[aria-checked=true]::after { transform: translateX(16px); background: var(--on, #111); }
+#qual { display: flex; gap: 3px; padding: 3px; border-radius: 99px; background: rgb(0 0 0 / .3); }
+#qual button { padding: 6px 11px; border-radius: 99px; font: 600 12px var(--ff); color: rgb(255 255 255 / .6); }
+#qual button[aria-pressed=true] { background: rgb(255 255 255 / .9); color: #111; }
+.keys { font-size: 11.5px; line-height: 1.7; color: rgb(255 255 255 / .45); padding: 6px 10px 4px; border-top: 1px solid rgb(255 255 255 / .07); margin-top: 4px; }
+.keys kbd { font: 600 10.5px var(--ff); padding: 1px 6px; border-radius: 5px; background: rgb(255 255 255 / .1); color: rgb(255 255 255 / .75); }
+body.editing #toast { bottom: 140px; }
+#toast { left: 50%; bottom: 26px; transform: translate(-50%, 20px); padding: 10px 18px; border-radius: 99px; font-size: 13px; opacity: 0; pointer-events: none; transition: opacity .3s, transform .3s; max-width: 46vw; text-align: center; }
+#toast.on { opacity: 1; transform: translate(-50%, 0); }
+
+.seg { display: flex; align-items: center; gap: 3px; padding: 3px; border-radius: 99px; background: rgb(0 0 0 / .3); flex: none; }
+.seg button { padding: 6px 10px; border-radius: 99px; font: 600 12px var(--ff); color: rgb(255 255 255 / .7); }
+.seg button:hover { color: #fff; background: rgb(255 255 255 / .08); }
+.seg button[aria-pressed=true] { background: rgb(255 255 255 / .9); color: #111; }
+.seg span { font: 600 12px var(--ff); min-width: 78px; text-align: center; }
+#menu { width: 380px; }
+.mrow small { max-width: 160px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.vinrow { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-top: 10px; }
+#cVinBtn { display: flex; align-items: center; gap: 7px; font: 500 12px var(--ff); color: rgb(255 255 255 / .7); padding: 5px 10px 5px 5px; border-radius: 99px; background: rgb(255 255 255 / .07); }
+#cVinBtn:hover { background: rgb(255 255 255 / .13); }
+#cVinBtn b { color: #fff; font-weight: 700; }
+#cVinDot { width: 18px; height: 18px; border-radius: 50%; background: #111; box-shadow: inset 0 0 0 2px rgb(0 0 0 / .4), 0 0 0 1px rgb(255 255 255 / .2); display: block; }
+#cSrc { font-size: 10.5px; padding: 3px 7px; border-radius: 99px; background: rgb(255 255 255 / .06); color: rgb(255 255 255 / .45); }
+/* düzenleme modu */
+#editBar { left: 50%; bottom: 18px; transform: translateX(-50%); width: min(1100px, calc(100vw - 40px)); padding: 12px 14px; display: grid; gap: 10px; }
+.erow { display: flex; align-items: center; gap: 10px; min-width: 0; }
+.erow .lbl { font: 700 10.5px var(--ff); letter-spacing: .14em; text-transform: uppercase; color: rgb(255 255 255 / .45); flex: none; width: 92px; }
+#catalog { display: flex; gap: 6px; overflow-x: auto; scrollbar-width: thin; padding-bottom: 2px; }
+#catalog button { flex: none; padding: 8px 13px; border-radius: 12px; background: rgb(255 255 255 / .08); font: 600 12.5px var(--ff); color: #fff; transition: background .2s, transform .15s; }
+#catalog button:hover { background: rgb(255 255 255 / .18); }
+#catalog button:active { transform: scale(.95); }
+#walls { display: flex; gap: 6px; align-items: center; }
+#walls button, .cpick { width: 26px; height: 26px; border-radius: 50%; box-shadow: inset 0 0 0 1.5px rgb(255 255 255 / .25); flex: none; cursor: pointer; }
+#walls button:hover { transform: scale(1.1); }
+.cpick { position: relative; background: conic-gradient(red, yellow, lime, cyan, blue, magenta, red); overflow: hidden; }
+.cpick input { position: absolute; inset: 0; opacity: 0; cursor: pointer; }
+.sp { flex: 1; }
+.txt { padding: 8px 12px; border-radius: 10px; font: 600 12.5px var(--ff); color: rgb(255 255 255 / .8); }
+.txt:hover { background: rgb(255 255 255 / .1); color: #fff; }
+.txt.danger:hover { background: rgb(255 80 80 / .2); }
+.txt kbd, .tip kbd { font: 600 10px var(--ff); padding: 1px 5px; border-radius: 4px; background: rgb(255 255 255 / .12); margin-left: 3px; }
+.put.small { flex: none; height: 34px; padding: 0 20px; }
+#selBar { left: 50%; bottom: 128px; transform: translateX(-50%); display: flex; align-items: center; gap: 4px; padding: 6px 8px 6px 16px; border-radius: 99px; }
+#selBar b { font-size: 13px; margin-right: 6px; }
+#selBar .tip { font-size: 11px; color: rgb(255 255 255 / .4); margin: 0 8px; }
+body.editing #np, body.editing #crate, body.editing #top { opacity: 0; pointer-events: none; }
+body.editing.calm #editBar, body.editing.calm #selBar { opacity: 1 !important; }
+body.calm #editBar, body.calm #selBar { opacity: 1; }
+#tip { position: fixed; left: 0; top: 0; z-index: 20; pointer-events: none; padding: 9px 12px; border-radius: 12px; background: rgb(14 12 20 / .82); backdrop-filter: blur(12px); border: 1px solid rgb(255 255 255 / .1); display: grid; gap: 2px; max-width: 260px; opacity: 0; transition: opacity .15s; }
+#tip.on { opacity: 1; }
+#tip b { font-size: 13px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+#tip span { font-size: 11.5px; color: rgb(255 255 255 / .6); }
+#tip i { font-style: normal; font-size: 10.5px; color: var(--c1, #fff); margin-top: 3px; }
+body.editing #tip { display: none; }
+[hidden] { display: none !important; }
+/* arayüz fare durunca kaybolur, oda kalır */
+body.calm .ui:not(#toast):not(#addBox):not(#menu):not(#editBar):not(#selBar) { opacity: 0; transition: opacity 1.2s; }
+.ui { transition: opacity .35s; }
+@media (max-width: 1250px) { #top { top: auto; bottom: 18px; } #np { width: 280px; } #crate { width: 260px; } }
+</style>
+</head>
+<body>
+<canvas id="c" tabindex="0"></canvas>
+<div id="veil"></div>
+
+
+<div id="top" class="ui pane"><div id="rooms"></div></div>
+<div id="tools" class="ui pane">
+  <button class="ib" id="bEdit" title="Odayı düzenle (E)" aria-pressed="false"></button>
+  <button class="ib" id="bAdd" title="Spotify linkiyle plak ekle"></button>
+  <button class="ib" id="bWeather" title="Yağmur / kar"></button>
+  <button class="ib" id="bDay" title="Gündüz / gece"></button>
+  <button class="ib" id="bMenu" title="Ayarlar"></button>
+  <button class="ib" id="bClose" title="Odadan çık (Esc)"></button>
+</div>
+
+<form id="addBox" class="ui pane" hidden>
+  <label for="link">Spotify linkiyle plak ekle</label>
+  <div class="row"><input id="link" placeholder="open.spotify.com/album/…" autocomplete="off" spellcheck="false"><button id="addGo" type="submit">Ekle</button></div>
+  <div id="addMsg"></div>
+  <p>Spotify'da albümde (ya da şarkı / çalma listesinde) <b>Paylaş → Bağlantıyı kopyala</b> deyip buraya yapıştır.</p>
+</form>
+
+<div id="menu" class="ui pane" hidden>
+  <div class="mrow"><div>Dinlediklerimi ekle<small>Çalan albümler kasaya kendiliğinden girer</small></div><button class="sw" id="swAuto" role="switch" aria-checked="true"></button></div>
+  <div class="mrow"><div>Plaklar<small>Kapağın rengi ya da kapak baskılı</small></div><div id="vinylMode" class="seg"><button data-v="color">Renkli</button><button data-v="picture">Kapak</button><button data-v="black">Siyah</button></div></div>
+  <div class="mrow"><div>Tablo stili<small>Duvardaki söz tablosu (S)</small></div><div class="seg"><button id="stPrev">‹</button><span id="stName"></span><button id="stNext">›</button></div></div>
+  <div class="mrow"><div>Pencere manzarası<small id="viewName"></small></div><div class="seg"><button id="viewPick">Seç…</button><button id="viewReset">Sıfırla</button></div></div>
+  <div class="mrow"><div>Görüntü<small>Hafif: bilgisayarı en az yoran</small></div><div id="qual"><button data-v="high">Güzel</button><button data-v="balanced">Dengeli</button><button data-v="low">Hafif</button></div></div>
+  <div class="keys"><kbd>E</kbd> odayı düzenle · <kbd>S</kbd> tablo stili<br><kbd>Sürükle</kbd> etrafa bak · <kbd>Tekerlek</kbd> yakınlaş / kasada plak çevir<br><kbd>←</kbd><kbd>→</kbd> plak seç · <kbd>Enter</kbd> pikaba tak · <kbd>Boşluk</kbd> durdur<br><kbd>F</kbd> tam ekran · <kbd>Esc</kbd> çık</div>
+</div>
+
+<div id="np" class="ui pane">
+  <div class="cover"></div>
+  <div class="tx"><div class="t" data-f="t">Müzik çalmıyor</div><div class="a" data-f="a"></div></div>
+  <div class="ctr" data-auto></div>
+  <div class="bar" data-seek><b><i></i></b></div>
+</div>
+
+<div id="crate" class="ui pane">
+  <h4><span>Plak kasası</span><span id="cCount"></span></h4>
+  <div id="crateInfo" hidden>
+    <div id="cTitle"></div>
+    <div id="cArtist"></div>
+    <div class="crow">
+      <button class="ib" id="cPrev" title="Önceki plak"><svg viewBox="0 0 24 24"><path d="M15.4 5 8.4 12l7 7 1.4-1.4L11.2 12l5.6-5.6z"/></svg></button>
+      <button class="put" id="cPlay">Pikaba tak</button>
+      <button class="ib" id="cNext" title="Sonraki plak"><svg viewBox="0 0 24 24"><path d="m8.6 5 7 7-7 7-1.4-1.4 5.6-5.6-5.6-5.6z"/></svg></button>
+      <button class="ib" id="cDel" title="Koleksiyondan çıkar"><svg viewBox="0 0 24 24"><path d="M9 3h6l1 2h4v2H4V5h4zm-3 5h12l-1 13H7zm4 2v9h1.5v-9zm3.5 0v9H15v-9z"/></svg></button>
+    </div>
+    <div class="vinrow"><button id="cVinBtn" title="Bu plağın rengini değiştir"><i id="cVinDot"></i>Plak: <b id="cVin"></b></button><input type="color" id="cVinPick" style="position:absolute;opacity:0;width:0;height:0;pointer-events:none"><span id="cSrc"></span></div>
+  </div>
+  <div id="empty"><b>Kasa boş.</b> Spotify'da bir albüm dinle, kendiliğinden buraya gelsin, ya da sağ üstteki <b>+</b> ile link ekle.</div>
+</div>
+
+<div id="editBar" class="ui pane" hidden>
+  <div class="erow"><span class="lbl">Eşya ekle</span><div id="catalog"></div></div>
+  <div class="erow"><span class="lbl">Duvar rengi</span><div id="walls"></div><span class="sp"></span><button class="txt" id="editReset">Odayı sıfırla</button><button class="put small" id="editDone">Bitti</button></div>
+</div>
+<div id="selBar" class="ui pane" hidden>
+  <b id="selName"></b>
+  <button class="txt" id="sRot">Döndür <kbd>R</kbd></button>
+  <button class="txt" id="sColor">Renk / şekil <kbd>C</kbd></button>
+  <button class="txt danger" id="sDel">Kaldır <kbd>Del</kbd></button>
+  <span class="tip">Sürükleyerek taşı · tekerlekle döndür</span>
+</div>
+<div id="toast" class="ui pane"></div>
+
+<script src="shared.js"></script>
+<script src="room.js"></script>
+<script>
+// fare 4 sn durunca arayüz çekilir, oda tek başına kalır
+let calmT; const wake = () => { document.body.classList.remove('calm'); clearTimeout(calmT); calmT = setTimeout(() => { if (!document.querySelector('#addBox:not([hidden]),#menu:not([hidden]),#editBar:not([hidden])')) document.body.classList.add('calm'); }, 4500); };
+addEventListener('pointermove', wake); addEventListener('keydown', wake); wake();
+</script>
+</body>
+</html>

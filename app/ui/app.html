@@ -1,0 +1,212 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+<meta charset="utf-8">
+<title>Ambiyans</title>
+<link rel="stylesheet" href="base.css">
+<style>
+body { display: flex; flex-direction: column; }
+.fx::after { background: linear-gradient(rgb(0 0 0 / .15), rgb(0 0 0 / .5)); }
+.top { position: relative; z-index: 2; height: 38px; flex: none; display: flex; align-items: center; padding: 0 4px 0 14px; -webkit-app-region: drag; }
+.top .nm { font-weight: 700; font-size: 13px; display: flex; align-items: center; gap: 8px; margin-right: auto; }
+.top .nm i { width: 13px; height: 13px; border-radius: 50%; background: radial-gradient(circle, var(--c1) 0 28%, #000 32%); box-shadow: 0 0 0 2px rgb(255 255 255 / .25); }
+.top .st { font-size: 12px; opacity: .6; margin-right: 6px; }
+.top button { -webkit-app-region: no-drag; width: 38px; height: 30px; border-radius: 7px; display: grid; place-items: center; opacity: .8; }
+.top button:hover { background: rgb(255 255 255 / .12); opacity: 1; }
+.top button.cl:hover { background: #c42b1c; }
+.top svg { width: 15px; height: 15px; fill: currentColor; }
+main { position: relative; z-index: 1; flex: 1; min-height: 0; display: grid; grid-template-columns: minmax(220px, 38%) minmax(0, 1fr); gap: 10px; padding: 0 10px 10px; }
+
+/* sol: çalan şarkı */
+.np { padding: 14px 16px 10px; display: flex; flex-direction: column; gap: 6px; justify-content: center; min-height: 0; }
+.art { position: relative; height: clamp(90px, 42vh, 190px); aspect-ratio: 1.22; margin: 0 auto 4px; flex: none; }
+.art .vin { position: absolute; right: 0; top: 4%; height: 92%; aspect-ratio: 1; border-radius: 50%;
+  background: radial-gradient(circle, var(--c1) 0 15%, #111 16% 17%, transparent 17.5%), repeating-radial-gradient(circle, #1b1b1b 0 1px, #0b0b0b 1.5px 3px);
+  box-shadow: 0 10px 30px rgb(0 0 0 / .6); transform: translateX(-28%); transition: transform .8s cubic-bezier(.3, 1.2, .5, 1); animation: spin 2s linear infinite; animation-play-state: paused; }
+.playing .art .vin, .paused .art .vin { transform: translateX(0); }
+.playing .art .vin { animation-play-state: running; }
+@keyframes spin { to { rotate: 360deg; } }
+.art .cover { position: absolute; left: 0; top: 0; height: 100%; aspect-ratio: 1; border-radius: 12px; box-shadow: 0 14px 34px -10px rgb(0 0 0 / .7); }
+.np .t { font-size: 16px; text-align: center; }
+.np .a { font-size: 13px; text-align: center; margin-top: -6px; }
+.np .ctr { gap: 6px; }
+.np .ctr button { width: 40px; height: 40px; } .np .ctr .pp { width: 48px; height: 48px; }
+
+/* sağ: sekmeler */
+.np.glass, .side.glass { background-color: rgb(0 0 0 / .24); }
+#pLy { text-shadow: 0 1px 14px rgb(0 0 0 / .4); }
+.side { display: flex; flex-direction: column; min-height: 0; overflow: hidden; }
+.tabs { display: flex; gap: 4px; padding: 8px 8px 0; flex: none; }
+.tabs button { flex: 1; height: 32px; border-radius: 10px; font-size: 13px; font-weight: 600; opacity: .65; }
+.tabs button[aria-selected=true] { background: rgb(255 255 255 / .14); opacity: 1; }
+.pane { flex: 1; min-height: 0; position: relative; display: none; }
+.pane.on { display: block; }
+#pLy .ly { position: absolute; inset: 0; --ls: 20px; }
+#pLy .ly-lines { padding: 0 16px; }
+#pSet { overflow-y: auto; padding: 4px 0 8px; }
+#pSet::-webkit-scrollbar { width: 6px; } #pSet::-webkit-scrollbar-thumb { background: rgb(255 255 255 / .15); border-radius: 6px; }
+.row { display: flex; align-items: center; gap: 10px; padding: 7px 14px; min-height: 46px; }
+.row + .row { border-top: 1px solid rgb(255 255 255 / .07); }
+.row .ic { width: 28px; height: 28px; border-radius: 8px; background: rgb(255 255 255 / .1); display: grid; place-items: center; flex: none; }
+.row .ic svg { width: 15px; height: 15px; fill: currentColor; }
+.row .lb { flex: 1; line-height: 1.25; font-size: 14px; } .row .lb small { display: block; opacity: .55; font-size: 12px; }
+.sw { width: 42px; height: 26px; border-radius: 99px; background: rgb(255 255 255 / .18); position: relative; flex: none; transition: background .25s; }
+.sw::after { content: ''; position: absolute; left: 3px; top: 3px; width: 20px; height: 20px; border-radius: 50%; background: #fff; transition: transform .25s cubic-bezier(.3, 1.4, .5, 1); box-shadow: 0 2px 6px rgb(0 0 0 / .3); }
+.sw[aria-checked=true] { background: var(--c1); } .sw[aria-checked=true]::after { transform: translateX(16px); background: var(--on); }
+.btn { height: 30px; padding: 0 13px; border-radius: 99px; background: rgb(255 255 255 / .14); font-size: 13px; font-weight: 600; flex: none; }
+.btn:hover { background: rgb(255 255 255 / .22); }
+.seg { display: flex; padding: 3px; border-radius: 99px; background: rgb(255 255 255 / .1); flex: none; }
+.seg button { height: 26px; padding: 0 11px; border-radius: 99px; font-size: 12px; font-weight: 600; opacity: .7; }
+.seg button[aria-pressed=true] { background: var(--c1); color: var(--on); opacity: 1; }
+.tiles { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 7px; padding: 10px 12px 6px; }
+.tile { height: 64px; border-radius: 16px; background: rgb(255 255 255 / .08); display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 6px; font-size: 12.5px; font-weight: 600; transition: background .2s, transform .15s; }
+.tile:hover { background: rgb(255 255 255 / .14); } .tile:active { transform: scale(.96); }
+.tile span svg { width: 20px; height: 20px; fill: currentColor; }
+.tile[aria-pressed=true] { background: var(--c1); color: var(--on); }
+.grp { margin: 6px 12px; border-radius: 14px; background: rgb(255 255 255 / .05); }
+.grp .row, .more .row { min-height: 42px; padding: 5px 12px; }
+.grp .row + .row, .more .row + .row { border-top: 1px solid rgb(255 255 255 / .06); }
+.pick { display: flex; align-items: center; gap: 4px; }
+.pick button { width: 28px; height: 28px; border-radius: 50%; background: rgb(255 255 255 / .1); font-size: 17px; line-height: 1; }
+.pick button:hover { background: rgb(255 255 255 / .2); }
+.pick b { min-width: 86px; text-align: center; font-size: 13px; }
+.more { margin: 4px 12px 10px; }
+.more summary { cursor: pointer; list-style: none; padding: 8px 4px; font-size: 13px; opacity: .65; display: flex; align-items: center; gap: 6px; }
+.more summary::-webkit-details-marker { display: none; }
+.more summary::before { content: '›'; font-size: 16px; transition: transform .2s; }
+.more[open] summary::before { transform: rotate(90deg); }
+.more .row { border-radius: 0; }
+.keys { font-size: 11.5px; opacity: .45; margin: 8px 4px 0; line-height: 1.4; }
+.lab { font-size: 12px; opacity: .55; padding: 10px 14px 6px; }
+.toast { position: fixed; left: 50%; bottom: 16px; transform: translate(-50%, 20px); opacity: 0; z-index: 9; padding: 9px 15px; border-radius: 99px; background: rgb(0 0 0 / .78); font-size: 13px; transition: .3s; pointer-events: none; }
+.toast.on { opacity: 1; transform: translate(-50%, 0); }
+</style>
+</head>
+<body>
+<div class="fx" aria-hidden="true"><canvas></canvas><canvas></canvas><canvas></canvas></div>
+<header class="top">
+  <div class="nm"><i></i>Ambiyans</div>
+  <span class="st" id="st"></span>
+  <button id="bMin" aria-label="Küçült"></button><button id="bX" class="cl" aria-label="Kapat"></button>
+</header>
+<main>
+  <section class="np glass">
+    <div class="art"><div class="vin"></div><div class="cover" data-motion></div></div>
+    <div class="t" data-f="t"></div><div class="a" data-f="a"></div>
+    <div><div class="bar" data-seek><b><i></i></b></div><div class="tm"><span data-f="cur">0:00</span><span data-f="dur">0:00</span></div></div>
+    <div class="ctr" data-auto></div>
+  </section>
+
+  <section class="side glass">
+    <div class="tabs" role="tablist">
+      <button role="tab" data-p="pLy" aria-selected="true">Sözler</button>
+      <button role="tab" data-p="pSet" aria-selected="false">Ayarlar</button>
+    </div>
+    <div class="pane on" id="pLy" role="tabpanel"><div class="ly" id="ly"></div></div>
+    <div class="pane" id="pSet" role="tabpanel">
+      <div class="tiles">
+        <button class="tile" data-act="full"><span data-i="full"></span>Tam ekran</button>
+        <button class="tile" data-k="liveWall" aria-pressed="false"><span data-i="wall"></span>Duvar kağıdı</button>
+        <button class="tile" data-k="widget" aria-pressed="false"><span data-i="wid"></span>Widget</button>
+        <button class="tile" data-act="room"><span data-i="room"></span>Plak odası</button>
+      </div>
+      <div class="grp">
+        <div class="row"><span class="lb">Söz stili</span><span class="pick"><button id="stPrev" aria-label="Önceki stil">‹</button><b id="stName"></b><button id="stNext" aria-label="Sonraki stil">›</button></span></div>
+        <div class="row"><span class="lb">Yazı tipi</span><span class="pick"><button id="ftPrev" aria-label="Önceki yazı tipi">‹</button><b id="ftName"></b><button id="ftNext" aria-label="Sonraki yazı tipi">›</button></span></div>
+        <div class="row"><span class="lb">Arka plan</span><span class="seg" id="bgm"><button data-v="soft">Yumuşak</button><button data-v="vivid">Belirgin</button></span></div>
+        <div class="row"><span class="lb">Hareketli kapak<small>Apple Music'te hareketli kapağı olan albümlerde</small></span><button class="sw" role="switch" data-k="motionCover" aria-label="Hareketli kapak"></button></div>
+        <div class="row"><span class="lb">Kapak</span><span class="seg" id="lay"><button data-v="side">Solda</button><button data-v="center">Ortada</button></span></div>
+      </div>
+      <details class="more">
+        <summary>Diğer ayarlar</summary>
+        <div class="row"><span class="lb">Üst bar</span><button class="sw" role="switch" data-k="island" aria-label="Üst bar"></button></div>
+        <div class="row"><span class="lb">Tam ekranda sözler</span><button class="sw" role="switch" data-k="fullLyrics" aria-label="Tam ekranda sözler"></button></div>
+        <div class="row"><span class="lb">Widget hep üstte</span><button class="sw" role="switch" data-k="widgetTop" aria-label="Widget hep üstte"></button></div>
+        <div class="row"><span class="lb">Masaüstü simgelerini gizle</span><button class="sw" role="switch" data-k="hideIcons" aria-label="Masaüstü simgelerini gizle"></button></div>
+        <div class="row"><span class="lb">Kapağı duvar kağıdı yap</span><button class="btn" id="bStatic">Uygula</button></div>
+        <div class="row"><span class="lb">Eski duvar kağıdına dön</span><button class="btn" id="bRestore">Geri al</button></div>
+        <div class="row"><span class="lb">Performans<small id="perfNote"></small></span><span class="seg" id="perf"><button data-v="auto">Otomatik</button><button data-v="lite">Hafif</button><button data-v="full">Tam</button></span></div>
+        <div class="row"><span class="lb">Sorun raporu<small>Bir şey ters giderse kopyala ve gönder</small></span><button class="btn" id="bReport">Kopyala</button></div>
+        <div class="row"><span class="lb">Ambiyans'ı tamamen kapat<small>Pencereyi kapatınca uygulama saatin yanındaki simgede çalışmaya devam eder</small></span><button class="btn" id="bQuit">Çık</button></div>
+        <p class="keys">Kısayollar: Ctrl+Alt+F tam ekran · tam ekranda L sözler, S stil, Y yazı tipi, B arka plan, C kapak, W duvar kağıdı</p>
+      </details>
+    </div>
+  </section>
+</main>
+<div class="toast" id="toast" role="status"></div>
+<script src="shared.js"></script>
+<script>
+{
+  $('#bMin').innerHTML = ICON.min; $('#bX').innerHTML = ICON.x;
+  $$('[data-i]').forEach(e => e.innerHTML = ICON[e.dataset.i]);
+  if (navigator.userAgent.includes('Mac')) $('.keys').textContent = $('.keys').textContent.replace('Ctrl+Alt+F', '⌘⌥F');
+  $('#bMin').onclick = () => A.cmd('min'); $('#bX').onclick = () => A.cmd('quit');
+  bindCommon();
+  const ly = new Lyrics($('#ly'));
+  $$('.tabs button').forEach(b => b.onclick = () => {
+    $$('.tabs button').forEach(x => x.setAttribute('aria-selected', x === b));
+    $$('.pane').forEach(p => p.classList.toggle('on', p.id === b.dataset.p));
+  });
+  const syncSettings = () => {
+    $$('.sw[data-k]').forEach(b => b.setAttribute('aria-checked', !!S.settings[b.dataset.k]));
+    $$('.tile[data-k]').forEach(b => b.setAttribute('aria-pressed', !!S.settings[b.dataset.k]));
+    const st = LY_STYLES.find(x => x[0] === (S.settings.lyricsStyle || 'lines')) || LY_STYLES[0]; $('#stName').textContent = st[1];
+    const ft = curFont(); $('#ftName').textContent = ft[1]; $('#ftName').style.fontFamily = ft[2] ? ft[2] + ', var(--font)' : ''; $('#ftName').style.fontWeight = ft[3];
+    $$('#lay button').forEach(b => b.setAttribute('aria-pressed', (S.settings.fullLayout || 'side') === b.dataset.v));
+    $$('#perf button').forEach(b => b.setAttribute('aria-pressed', (S.settings.perf || 'auto') === b.dataset.v));
+    $('#perfNote').textContent = (S.settings.liteActive ? 'Şu an hafif mod' : 'Şu an tam görsellik') + (S.settings.perf === 'auto' && S.settings.liteReason ? ' · ' + S.settings.liteReason : '');
+    $$('#bgm button').forEach(b => b.setAttribute('aria-pressed', (S.settings.bgMode || 'soft') === b.dataset.v));
+  };
+  $$('.sw[data-k], .tile[data-k]').forEach(b => b.onclick = () => A.cmd('set', { k: b.dataset.k, v: !S.settings[b.dataset.k] }));
+  const stepStyle = d => { const ids = LY_STYLES.map(x => x[0]); const k = Math.max(0, ids.indexOf(S.settings.lyricsStyle || 'lines')); A.cmd('set', { k: 'lyricsStyle', v: ids[(k + d + ids.length) % ids.length] }); };
+  $('#stPrev').onclick = () => stepStyle(-1); $('#stNext').onclick = () => stepStyle(1);
+  const stepFont = d => { const k = Math.max(0, FONTS.indexOf(curFont())); A.cmd('set', { k: 'lyricsFont', v: FONTS[(k + d + FONTS.length) % FONTS.length][0] }); };
+  $('#ftPrev').onclick = () => stepFont(-1); $('#ftNext').onclick = () => stepFont(1);
+  $('#lay').onclick = e => { const b = e.target.closest('button'); if (b) A.cmd('set', { k: 'fullLayout', v: b.dataset.v }); };
+  $('#bgm').onclick = e => { const b = e.target.closest('button'); if (b) A.cmd('set', { k: 'bgMode', v: b.dataset.v }); };
+  const status = () => {
+    const app = S.track && S.track.app || '';
+    $('#st').textContent = !S.track ? 'Müzik bekleniyor' : (/spotify/i.test(app) ? 'Spotify' : 'Medya') + (isPlaying() ? ' · çalıyor' : ' · duraklatıldı');
+  };
+  onUpdate(() => { syncSettings(); status(); });
+  let tt; A.on('toast', m => { const t = $('#toast'); t.textContent = m; t.classList.add('on'); clearTimeout(tt); tt = setTimeout(() => t.classList.remove('on'), 2600); });
+  $('#bQuit').onclick = () => A.cmd('exit');
+  $('#perf').onclick = e => { const b = e.target.closest('button'); if (b) A.cmd('set', { k: 'perf', v: b.dataset.v }); };
+  $('#bReport').onclick = async () => { const b = $('#bReport'); try { await A.report(); b.textContent = 'Kopyalandı'; } catch (e) { b.textContent = 'Hata'; } setTimeout(() => b.textContent = 'Kopyala', 2200); };
+  $('#bX').title = 'Kapat (arka planda çalışmaya devam eder)';
+  $('#bRestore').onclick = async () => {
+    const b = $('#bRestore'); b.textContent = '…';
+    try { await A.restoreWall(); b.textContent = 'Geri alındı'; } catch (e) { b.textContent = 'Hata'; }
+    setTimeout(() => b.textContent = 'Geri al', 2000);
+  };
+  $('#bStatic').onclick = async () => {
+    const b = $('#bStatic'); b.textContent = '…';
+    try { await A.staticWall(await makeWallpaper()); b.textContent = 'Uygulandı'; } catch (e) { b.textContent = 'Hata'; }
+    setTimeout(() => b.textContent = 'Uygula', 2000);
+  };
+  async function makeWallpaper() {
+    const W = (S.screen && S.screen.w) || 1920, H = (S.screen && S.screen.h) || 1080;
+    const c = document.createElement('canvas'); c.width = W; c.height = H; const x = c.getContext('2d');
+    const gray = R.classList.contains('idle') ? ' grayscale(1)' : '';
+    x.fillStyle = getComputedStyle(R).getPropertyValue('--dk').trim() || '#000'; x.fillRect(0, 0, W, H);
+    if (S.track && S.track.art) {
+      // ortadaki kapak için yüksek çözünürlüklü hali (bulunamazsa küçüğü)
+      const hi = A.hiArt ? await A.hiArt().catch(() => '') : '';
+      const load = u => new Promise((res, rej) => { const i = new Image(); i.onload = () => res(i); i.onerror = rej; i.src = u; });
+      const im = await load(S.track.art), imHi = hi ? await load(hi).catch(() => im) : im;
+      const sm = document.createElement('canvas'); sm.width = 160; sm.height = 90; const sx = sm.getContext('2d');
+      sx.filter = 'blur(10px) saturate(1.7)' + gray; sx.drawImage(im, -40, -60, 240, 240);
+      x.imageSmoothingQuality = 'high'; x.drawImage(sm, 8, 6, 144, 78, 0, 0, W, H);
+      x.fillStyle = 'rgba(0,0,0,.28)'; x.fillRect(0, 0, W, H);
+      const s = Math.round(H * .48), px = (W - s) / 2, py = (H - s) / 2, r = s * .04;
+      x.save(); x.shadowColor = 'rgba(0,0,0,.55)'; x.shadowBlur = s * .18; x.shadowOffsetY = s * .05;
+      x.beginPath(); x.roundRect(px, py, s, s, r); x.fillStyle = '#000'; x.fill(); x.restore();
+      x.save(); x.beginPath(); x.roundRect(px, py, s, s, r); x.clip(); x.filter = gray ? 'grayscale(1)' : 'none'; x.imageSmoothingQuality = 'high'; x.drawImage(imHi, px, py, s, s); x.restore();
+    }
+    return c.toDataURL('image/png');
+  }
+  setInterval(() => { if (!document.hidden && !S.frozen) ly.tick(now()); }, 50);
+}
+</script>
+</body>
+</html>

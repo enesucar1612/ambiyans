@@ -1,0 +1,280 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+<meta charset="utf-8">
+<title>Ambiyans widget</title>
+<link rel="stylesheet" href="base.css">
+<style>
+html, body { background: transparent !important; }
+body { height: 100vh; }
+/* pencere kenarında 14px gölge payı (main.js WPAD ile aynı). Bu payda tıklama yakalanmaz: kart nerede görünüyorsa orada tutulur */
+.wg { --r: 26px; position: absolute; inset: 14px; border-radius: var(--r); overflow: hidden; cursor: grab; touch-action: none; isolation: isolate;
+  container-type: size; background: var(--dk); box-shadow: 0 5px 13px -2px rgb(0 0 0 / .5); }
+.wg.drag { cursor: grabbing; }
+.wg.edge *, .wg.drag * { cursor: inherit !important; }
+.wbg { position: absolute; inset: -1px; background: var(--blur) center/100% 100%; z-index: -3; transition: background-image .2s linear; }
+.idle .wbg { background-image: var(--blurg); }
+/* karartma: söz yoksa hiç yok (yalnızca kapak); söz varken altta hafif; fare gelince kontroller için koyulaşır */
+.wg::before, .shade { content: ''; position: absolute; inset: 0; z-index: -1; pointer-events: none; opacity: 0; transition: opacity .28s ease; }
+.wg::before { background: linear-gradient(transparent 38%, rgb(0 0 0 / .34) 66%, rgb(0 0 0 / .74)); }
+.shade { background: linear-gradient(rgb(0 0 0 / .1), rgb(0 0 0 / .2) 40%, rgb(0 0 0 / .8)); }
+.haslyr:not(.nolyr) .wg::before { opacity: 1; }
+.wg:is(:hover, .drag, .sizing) .shade { opacity: 1; }
+/* cam kenarı: üstte aydınlık, altta sönük ince çizgi */
+.wg::after { content: ''; position: absolute; inset: 0; z-index: 4; border-radius: inherit; pointer-events: none; padding: 1px;
+  background: linear-gradient(160deg, rgb(255 255 255 / .42), rgb(255 255 255 / .08) 38%, rgb(255 255 255 / .05) 65%, rgb(255 255 255 / .2));
+  mask: linear-gradient(#000 0 0) content-box exclude, linear-gradient(#000 0 0); }
+/* boyutlandırma: kenara gelince kartın kendi kıvrımı farenin olduğu yerde parlar; üzerine gelince köşeler hafifçe belirir */
+.rim { position: absolute; inset: 0; z-index: 5; border-radius: inherit; pointer-events: none; border: 2.5px solid #fff; opacity: 0; transition: opacity .18s; --mx: 0px; --my: 0px;
+  mask: radial-gradient(circle 84px at var(--mx) var(--my), #000 30%, transparent); }
+.wg.edge .rim, .wg.sizing .rim { opacity: .95; }
+.crn { position: absolute; inset: 5px; z-index: 5; border-radius: calc(var(--r) - 5px); pointer-events: none; border: 2px solid rgb(255 255 255 / .6); opacity: 0; transition: opacity .25s;
+  mask: radial-gradient(circle 24px at 100% 100%, #000 80%, transparent), radial-gradient(circle 24px at 0 100%, #000 80%, transparent), radial-gradient(circle 24px at 100% 0, #000 80%, transparent), radial-gradient(circle 24px at 0 0, #000 80%, transparent); }
+.wg:hover:not(.edge, .sizing, .drag) .crn { opacity: 1; }
+.m-bar .crn { display: none; }
+button { cursor: pointer; }
+
+/* kapak kartın tamamını kaplar */
+.cv { position: absolute; inset: 0; z-index: -2; }
+.info { position: absolute; left: 0; right: 0; bottom: 0; padding: 0 18px 15px; min-width: 0; text-shadow: 0 1px 10px rgb(0 0 0 / .5); }
+/* şarkı adı, düğmeler ve ilerleme: yalnızca fare üzerindeyken açılır, sözler yukarı kayarak yer verir */
+.ctl { display: grid; grid-template-rows: 0fr; opacity: 0; transition: grid-template-rows .28s cubic-bezier(.2, .8, .2, 1), opacity .2s; }
+.wg:is(:hover, .drag, .sizing) .ctl { grid-template-rows: 1fr; opacity: 1; }
+.ctli { overflow: hidden; min-height: 0; margin: 0 -8px -8px; padding: 0 8px; }
+.wg:not(:hover, .drag, .sizing) .ctl { pointer-events: none; }
+.t { font-weight: 750; letter-spacing: -.02em; line-height: 1.2; } .a { opacity: .68; font-weight: 500; line-height: 1.3; }
+.t, .a { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.info.new .t, .info.new .a { animation: tin .32s cubic-bezier(.2, .8, .2, 1); }
+@keyframes tin { from { opacity: 0; transform: translateY(6px); } }
+.info.mode { animation: min .22s ease; } @keyframes min { from { opacity: 0; } }
+/* sözler: o anki satır (kelime kelime albüm renginde) + altında sıradaki satır */
+.ly { min-width: 0; overflow: hidden; }
+.ly .l1 { font-weight: 750; letter-spacing: -.01em; color: rgb(255 255 255 / .5); line-height: 1.26; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; transition: opacity .16s, transform .16s; }
+.ly .l1 span { transition: color .12s; } .ly .l1 .on { color: #fff; } .ly .l1 .cur { color: var(--hl); }
+.ly .l2 { font-weight: 600; color: rgb(255 255 255 / .36); font-size: .84em; line-height: 1.3; margin-top: 4px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; transition: opacity .16s; }
+.ly.swap .l1 { opacity: 0; transform: translateY(5px); } .ly.swap .l2 { opacity: 0; }
+.nolyr .ly, .nolines .ly { display: none !important; }
+
+.bar { height: 16px; } .bar b { height: 4px; background: rgb(255 255 255 / .2); } .bar:hover b { height: 7px; }
+.tm { font-size: 11px; font-weight: 600; font-variant-numeric: tabular-nums; opacity: .6; margin: 0; }
+.ctr { gap: 2px; }
+.ctr button { width: 34px; height: 34px; border-radius: 50%; opacity: .88; transition: background .15s, transform .12s, opacity .15s; }
+.ctr button:hover { background: rgb(255 255 255 / .14); opacity: 1; } .ctr button:active { transform: scale(.9); }
+.ctr .pp { width: 42px; height: 42px; background: #fff; color: #0d0d0d; opacity: 1; box-shadow: 0 4px 14px -4px rgb(0 0 0 / .6); }
+.ctr .pp:hover { background: #fff; filter: none; transform: scale(1.07); }
+.ctr svg { width: 19px; height: 19px; } .ctr .pp svg { width: 21px; height: 21px; }
+.eq { display: none; align-items: center; gap: 2.5px; height: 16px; color: var(--hl); flex: none; }
+.eq i { width: 3px; height: 100%; border-radius: 3px; background: currentColor; transform: scaleY(.25); }
+.playing .eq i { animation: eq .9s ease-in-out infinite alternate; }
+.eq i:nth-child(2) { animation-delay: -.3s !important; animation-duration: .7s !important; }
+.eq i:nth-child(3) { animation-delay: -.6s !important; animation-duration: 1.1s !important; }
+@keyframes eq { to { transform: scaleY(1); } }
+/* araçlar tek bir cam kapsülde */
+.tools { position: absolute; top: 11px; right: 11px; z-index: 6; display: flex; gap: 1px; padding: 3px; border-radius: 99px; background: rgb(18 18 18 / .62); backdrop-filter: blur(14px) saturate(1.4);
+  box-shadow: inset 0 0 0 1px rgb(255 255 255 / .13), 0 6px 18px -6px rgb(0 0 0 / .6); opacity: 0; pointer-events: none; transform: translateY(-5px); transition: opacity .18s, transform .18s; }
+.wg:hover:not(.sizing, .drag) .tools { opacity: 1; pointer-events: auto; transform: none; }
+.tools button { width: 25px; height: 25px; border-radius: 50%; display: grid; place-items: center; opacity: .72; transition: background .15s, opacity .15s; }
+.tools button:hover { background: rgb(255 255 255 / .18); opacity: 1; }
+.tools button[aria-pressed=true] { color: var(--hl); opacity: 1; }
+.tools svg { width: 13.5px; height: 13.5px; fill: currentColor; }
+
+/* sözler */
+.ly { font-size: clamp(15px, min(6.4cqw, 9cqh), 34px); }
+@container (max-height: 190px) { .ly .l2 { display: none; } }
+@container (max-height: 120px) { .ly .l1 { -webkit-line-clamp: 1; } }
+/* kontroller: ad + düğmeler, altında ilerleme */
+.ctli { display: grid; grid-template-columns: minmax(0, 1fr) auto; grid-template-areas: "t ctr" "a ctr" "bar bar"; column-gap: 10px; align-items: center; }
+.ctli::before { content: ''; grid-column: 1 / -1; height: 10px; grid-row: 1; }
+.ctli { grid-template-areas: "gap gap" "t ctr" "a ctr" "bar bar"; } .ctli::before { grid-area: gap; }
+.row { display: contents; }
+.t { grid-area: t; font-size: clamp(14.5px, min(5.2cqw, 9cqh), 24px); align-self: end; } .a { grid-area: a; font-size: clamp(12px, min(3.9cqw, 7cqh), 17px); align-self: start; }
+.ctr { grid-area: ctr; gap: 0; } .info .bar { grid-area: bar; margin: 4px 0 6px; } .tm { display: none; }
+@container (max-width: 250px) { .info { padding-inline: 14px; } .ctr button { width: 29px; } .ctr .pp { width: 38px; height: 38px; } }
+@container (max-width: 200px) { .ctr .prev { display: none; } }
+@container (max-height: 150px) { .wg:hover .ly { display: none; } }
+/* dikey: ortalı */
+.m-tall .info { text-align: center; padding-bottom: 18px; } .m-tall .ly { font-size: clamp(16px, 7.4cqw, 34px); } .m-tall .ly .l1 { -webkit-line-clamp: 4; }
+.m-tall .ctli { grid-template-columns: minmax(0, 1fr); grid-template-areas: "gap" "t" "a" "bar" "ctr"; }
+.m-tall .t { font-size: clamp(16px, 7cqw, 28px); } .m-tall .a { font-size: clamp(12.5px, 4.8cqw, 18px); }
+.m-tall .ctr { justify-content: center; gap: 8px; padding-bottom: 6px; } .m-tall .ctr button { width: 40px; height: 40px; } .m-tall .ctr .pp { width: 48px; height: 48px; }
+
+/* ===== BAR: hap şekli. Solda dönen kapak, yanında sözler; fare gelince düğmeler ===== */
+.m-bar .wg { --r: 999px; }
+.m-bar .wbg { inset: -130% 0; }
+.m-bar .wg::before { opacity: 1; background: rgb(0 0 0 / .5); } .m-bar .shade { display: none; }
+.m-bar .cv { inset: 6px auto 6px 6px; aspect-ratio: 1; z-index: 0; border-radius: 50%; box-shadow: 0 0 0 1.5px rgb(255 255 255 / .22), 0 3px 10px rgb(0 0 0 / .5); animation: spin 8s linear infinite; animation-play-state: paused; }
+.playing .m-bar .cv { animation-play-state: running; }
+.m-bar .info { inset: 0; padding: 0 44px 0 calc(100cqh + 5px); display: flex; flex-direction: column; justify-content: center; }
+.m-bar .ctl, .m-bar .ctli { display: contents; } .m-bar .ctli::before, .m-bar .bar[data-seek] { display: none; }
+.m-bar .t { font-size: clamp(13px, 27cqh, 17px); align-self: stretch; } .m-bar .a { font-size: clamp(11px, 23cqh, 14px); align-self: stretch; }
+.m-bar .ly { font-size: clamp(12.5px, 25cqh, 17px); } .m-bar .ly .l1 { -webkit-line-clamp: 2; line-height: 1.18; } .m-bar .ly .l2 { display: none; }
+@container (max-height: 46px) { .m-bar .ly .l1 { -webkit-line-clamp: 1; } .m-bar .a { display: none; } }
+.haslyr.m-bar:not(.nolyr) :is(.t, .a) { display: none; } .m-bar:not(.haslyr) .ly { display: none; }
+.m-bar .eq { display: flex; position: absolute; right: 18px; top: 50%; margin-top: -8px; transition: opacity .18s; }
+.m-bar .ctr { position: absolute; right: 12px; top: 50%; transform: translateY(-50%); opacity: 0; pointer-events: none; transition: opacity .18s; }
+.m-bar .ctr button { width: 28px; height: 30px; } .m-bar .ctr .pp { width: 32px; height: 32px; } .m-bar .ctr .pp svg { width: 16px; height: 16px; } .m-bar .ctr .prev { display: none; }
+.m-bar .info :is(.t, .a, .ly) { transition: opacity .18s; }
+.m-bar .wg:hover :is(.eq, .t, .a, .ly) { opacity: 0; } .m-bar .wg:hover .ctr { opacity: 1; pointer-events: auto; }
+.m-bar .tools { top: 50%; right: 80px; margin-top: -15.5px; }
+@container (max-width: 300px) { .m-bar .tools button:is(#bLyr, [data-act]) { display: none; } }
+.m-bar .thin { display: block; position: absolute; left: 30px; right: 30px; bottom: 0; height: 2px; } .m-bar .thin b { height: 2px; background: rgb(255 255 255 / .12); }
+.thin { display: none; }
+@keyframes spin { to { rotate: 360deg; } }
+</style>
+</head>
+<body class="m-wide">
+<div class="wg" id="wg">
+  <div class="wbg" aria-hidden="true"></div>
+  <div class="cv cover" data-motion></div>
+  <div class="shade" aria-hidden="true"></div>
+  <div class="info">
+    <div class="ly" id="ly"><div class="l1" id="l1"></div><div class="l2" id="l2"></div></div>
+    <div class="ctl"><div class="ctli">
+      <div class="t" data-f="t"></div><div class="a" data-f="a"></div>
+      <div class="ctr" data-auto></div>
+      <div class="bar" data-seek><b><i></i></b></div>
+    </div></div>
+  </div>
+  <div class="bar thin" aria-hidden="true"><b><i></i></b></div>
+  <div class="eq" aria-hidden="true"><i></i><i></i><i></i><i></i></div>
+  <div class="tools">
+    <button id="bLyr" title="Sözleri göster / gizle" aria-label="Sözler"></button>
+    <button id="bPin" title="Hep üstte: diğer pencerelerin üstünde kalsın" aria-label="Hep üstte"></button>
+    <button id="bSize" title="Şekil değiştir: yatay, kare, dikey, bar" aria-label="Şekil değiştir"></button>
+    <button data-act="icons" aria-label="Masaüstü simgelerini gizle/göster"></button>
+    <button data-act="full" title="Tam ekran" aria-label="Tam ekran"></button>
+    <button id="bHide" title="Widget'ı kapat" aria-label="Widget'ı kapat"></button>
+  </div>
+  <div class="crn" aria-hidden="true"></div><div class="rim" aria-hidden="true"></div>
+</div>
+<script src="shared.js"></script>
+<script>
+{
+  bindCommon();
+  $('#bSize').innerHTML = '<svg viewBox="0 0 24 24"><path d="M4 4h7v2H6v5H4zm16 16h-7v-2h5v-5h2z"/></svg>';
+  $('.tools [data-act=full]').innerHTML = ICON.full; $('#bHide').innerHTML = ICON.x;
+  $('#bHide').onclick = () => A.cmd('hideWidget');
+
+  // şekil: kartın en-boy oranına göre yatay / kare / dikey / bar
+  const PAD = 14, wg = $('#wg'), info = $('.info'); let mode = '';
+  const setMode = () => {
+    const w = innerWidth - PAD * 2, h = innerHeight - PAD * 2, r = w / h;
+    // sınırlarda gidip gelmesin diye küçük bir pay (o anki şekil biraz daha uzun korunur)
+    const k = m => m === mode ? 1.06 : 1;
+    const m = h <= 76 * k('bar') ? 'bar' : r >= 1.5 / k('wide') ? 'wide' : r <= .82 * k('tall') ? 'tall' : 'square';
+    if (m === mode) return; mode = m;
+    document.body.classList.remove('m-bar', 'm-wide', 'm-tall', 'm-square'); document.body.classList.add('m-' + m);
+    info.classList.remove('mode'); void info.offsetWidth; info.classList.add('mode');
+  };
+  addEventListener('resize', setMode); setMode();
+
+  // ön ayarlar: yatay -> kare -> dikey -> bar
+  const SIZES = [[500, 268], [348, 348], [308, 448], [370, 86]];
+  $('#bSize').onclick = () => {
+    const order = ['m-wide', 'm-square', 'm-tall', 'm-bar'];
+    const k = order.findIndex(c => document.body.classList.contains(c));
+    const [w, h] = SIZES[(k + 1) % SIZES.length];
+    A.cmd('widgetBounds', { x: screenX, y: screenY, w, h }); setTimeout(() => A.cmd('widgetDrop'), 80);
+  };
+
+  // sözler: o anki satır kelime kelime yanar, sıradaki satır altında sönük görünür
+  const ly = $('#ly'), l1 = $('#l1'), l2 = $('#l2'); let lastLine = -2, lastWord = -2, lastL = null;
+  const lineText = i => (S.lyrics && S.lyrics[i] && S.lyrics[i].text) || '';
+  setInterval(() => {
+    if (document.hidden || S.frozen) return;
+    const L = S.lyrics; if (L !== lastL) { lastL = L; lastLine = -2; }
+    const t = now(), i = L && L.length ? curIdx(t) : -1;
+    document.body.classList.toggle('haslyr', i >= 0);
+    if (i < 0) { if (lastLine !== -1) { lastLine = -1; ly.classList.remove('swap'); l1.textContent = ''; l2.textContent = L && L.length ? lineText(0) : ''; } return; }
+    const w = wordAt(t, i);
+    if (i !== lastLine) {
+      const first = lastLine < 0; lastLine = i; lastWord = -2;
+      const fill = () => {
+        l1.textContent = '';
+        if (!w.ws.length) l1.textContent = '♪';
+        else w.ws.forEach((x, k) => { const s = document.createElement('span'); s.textContent = x; l1.append(s, k < w.ws.length - 1 ? ' ' : ''); });
+        l2.textContent = lineText(i + 1);
+      };
+      if (first) fill(); else { ly.classList.add('swap'); setTimeout(() => { if (lastLine !== i || S.lyrics !== L) return; fill(); lastWord = -2; ly.classList.remove('swap'); }, 130); return; }
+    }
+    if (w.wi !== lastWord) { lastWord = w.wi; [...l1.children].forEach((s, k) => s.className = k < w.wi ? 'on' : k === w.wi ? 'cur' : ''); }
+  }, 100);
+
+  // araçlar: sözler aç/kapa, hep üstte
+  $('#bLyr').innerHTML = ICON.lyr;
+  $('#bPin').innerHTML = '<svg viewBox="0 0 24 24"><path d="M16 3l5 5-3 1-3 3 1 5-2 2-4-4-5 5H4v-1l5-5-4-4 2-2 5 1 3-3z"/></svg>';
+  const syncTools = () => {
+    const st = S.settings || {};
+    document.body.classList.toggle('nolyr', st.widgetLyrics === false);
+    $('#bLyr').setAttribute('aria-pressed', st.widgetLyrics !== false);
+    $('#bPin').setAttribute('aria-pressed', !!st.widgetTop);
+  };
+  onUpdate(k => { if (k === 'all' || k === 'settings') syncTools(); }); syncTools();
+  $('#bLyr').onclick = () => A.cmd('set', { k: 'widgetLyrics', v: (S.settings || {}).widgetLyrics === false });
+  $('#bPin').onclick = () => A.cmd('set', { k: 'widgetTop', v: !(S.settings || {}).widgetTop });
+
+  // şarkı değişince ad ve sanatçı yumuşakça belirir
+  let tk = null;
+  onUpdate(k => { if (k !== 'track' && k !== 'all') return; const t = S.track, n = t ? t.title + '|' + t.artist : ''; if (n === tk) return; tk = n; info.classList.remove('new'); void info.offsetWidth; info.classList.add('new'); });
+
+  // sürükleme ve boyutlandırma. Boyutlandırma alanı kartın GÖRÜNEN kenarıdır: yuvarlak köşenin kıvrımı da hesaba katılır
+  const zone = e => {
+    const b = wg.getBoundingClientRect(), W = b.width, H = b.height, x = e.clientX - b.left, y = e.clientY - b.top;
+    const R = Math.min(parseFloat(getComputedStyle(wg).borderTopLeftRadius) || 0, W / 2, H / 2);
+    const qx = Math.abs(x - W / 2) - (W / 2 - R), qy = Math.abs(y - H / 2) - (H / 2 - R);
+    const depth = R - Math.hypot(Math.max(qx, 0), Math.max(qy, 0)) - Math.min(Math.max(qx, qy), 0);   // kenardan içeri uzaklık
+    const c = Math.max(18, Math.min(40, Math.min(W, H) * .3)), corner = (x < c || x > W - c) && (y < c || y > H - c);
+    const inBtn = e.target.closest && e.target.closest('button, .bar[data-seek]');
+    wg.style.setProperty('--mx', x + 'px'); wg.style.setProperty('--my', y + 'px');
+    if (depth > (inBtn ? 4 : corner ? 15 : 8)) return '';
+    const v = y < c ? 'n' : y > H - c ? 's' : '', h = x < c ? 'w' : x > W - c ? 'e' : '';
+    return corner ? v + h : Math.min(y, H - y) < Math.min(x, W - x) ? (y < H / 2 ? 'n' : 's') : (x < W / 2 ? 'w' : 'e');
+  };
+  const CUR = { n: 'ns', s: 'ns', e: 'ew', w: 'ew', ne: 'nesw', sw: 'nesw', nw: 'nwse', se: 'nwse' };
+  const hover = e => { const d = zone(e); wg.classList.toggle('edge', !!d); wg.style.cursor = d ? CUR[d] + '-resize' : ''; return d; };
+  let op = null, raf = 0, pending = null, downOnCover = false;
+  const send = (c, a) => { pending = [c, a]; if (!raf) raf = requestAnimationFrame(() => { raf = 0; A.cmd(...pending); }); };
+  const move = e => {
+    if (!op) { hover(e); return; }
+    const dx = e.screenX - op.sx, dy = e.screenY - op.sy;
+    if (!op.moved) {
+      if (Math.abs(dx) + Math.abs(dy) < (op.dir ? 2 : 4)) return;
+      op.moved = true; try { wg.setPointerCapture(op.id); } catch (x) {}
+      if (!op.dir) { A.cmd('widgetDragStart'); wg.classList.add('drag'); }
+    }
+    if (!op.dir) return send('widgetMove', { x: op.x + dx, y: op.y + dy });
+    let { x, y, w, h } = op; const d = op.dir;
+    if (d.includes('e')) w = Math.max(178, op.w + dx);
+    if (d.includes('s')) h = Math.max(72, op.h + dy);
+    if (d.includes('w')) { w = Math.min(768, Math.max(178, op.w - dx)); x = op.x + op.w - w; }
+    if (d.includes('n')) { h = Math.min(768, Math.max(72, op.h - dy)); y = op.y + op.h - h; }
+    // köşeden boyutlandırırken kareye yaklaşınca tam kareye oturur: kapak hiç kırpılmaz
+    if (d.length === 2 && w > 130 && Math.abs(w - h) < 22) { const q = Math.round((w + h) / 2); if (d.includes('w')) x = op.x + op.w - q; if (d.includes('n')) y = op.y + op.h - q; w = h = q; }
+    // parıltı tutulan köşede kalsın
+    wg.style.setProperty('--mx', (d.includes('e') ? w - 2 * PAD : d.includes('w') ? 0 : e.clientX - PAD) + 'px'); wg.style.setProperty('--my', (d.includes('s') ? h - 2 * PAD : d.includes('n') ? 0 : e.clientY - PAD) + 'px');
+    send('widgetBounds', { x, y, w, h });
+  };
+  const end = () => {
+    if (!op) return; const { moved, dir } = op; op = null; wg.classList.remove('drag', 'sizing');
+    if (moved) { cancelAnimationFrame(raf); raf = 0; if (pending) A.cmd(...pending); pending = null; setTimeout(() => A.cmd('widgetDrop'), 40); }
+    else if (downOnCover && !dir) A.cmd('toggle');
+  };
+  // yakalama aşaması: kenardan tutulunca altındaki düğme / çubuk tıklanmasın
+  wg.addEventListener('pointerdown', e => {
+    if (e.button !== 0) return;
+    const dir = hover(e);
+    if (!dir && e.target.closest('.bar[data-seek]')) return;
+    const btn = !dir && e.target.closest('button');       // düğmeden tutup sürüklemek de olur; oynatmadan bırakılırsa normal tıklamadır
+    if (dir) { e.stopPropagation(); wg.classList.add('sizing'); }
+    downOnCover = !btn && mode === 'bar' && !!e.target.closest('.cv');   // büyük şekillerde kapak her yeri kaplıyor: yanlışlıkla duraklatmasın
+    op = { dir, id: e.pointerId, sx: e.screenX, sy: e.screenY, x: screenX, y: screenY, w: innerWidth, h: innerHeight, moved: false };
+    if (!btn) wg.setPointerCapture(e.pointerId);
+  }, true);
+  wg.addEventListener('pointermove', move); wg.addEventListener('pointerup', end); wg.addEventListener('lostpointercapture', end);
+  addEventListener('pointerup', end);
+  wg.addEventListener('pointerleave', () => { if (!op) { wg.classList.remove('edge'); wg.style.cursor = ''; } });
+  wg.addEventListener('dblclick', e => { if (e.target.closest('button, .bar') || (mode === 'bar' && e.target.closest('.cv')) || zone(e)) return; const [w, h] = document.body.classList.contains('m-bar') ? SIZES[0] : SIZES[3]; A.cmd('widgetBounds', { x: screenX, y: screenY, w, h }); setTimeout(() => A.cmd('widgetDrop'), 80); });
+}
+</script>
+</body>
+</html>
