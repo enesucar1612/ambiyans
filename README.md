@@ -4,7 +4,7 @@ Spotify'da çalan şarkıyı algılayıp masaüstünü o şarkıya göre değiş
 
 ![Tam ekran modu](docs/tam-ekran.jpg)
 
-*Çalan şarkı: Frank Ocean – Nights*
+*Görüntülerde çalanlar: Frank Ocean – Nights, Lil Uzi Vert – XO Tour Llif3*
 
 ## Özellikler
 
@@ -19,6 +19,10 @@ Spotify'da çalan şarkıyı algılayıp masaüstünü o şarkıya göre değiş
 | Ana pencere | Ayarlar |
 |---|---|
 | ![Ana pencere](docs/ana-pencere.jpg) | ![Ayarlar](docs/ayarlar.jpg) |
+
+**Hareketli kapak**
+
+![Hareketli kapak](docs/hareketli-kapak.gif)
 
 **Widget** (örnek kapak ve sözlerle)
 
