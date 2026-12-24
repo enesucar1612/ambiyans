@@ -4,7 +4,7 @@ Spotify'da çalan şarkıyı algılayıp masaüstünü o şarkıya göre değiş
 
 ![Tam ekran modu](docs/tam-ekran.jpg)
 
-*Ekran görüntülerindeki kapaklar, şarkı ve sözler bu tanıtım için üretildi.*
+*Çalan şarkı: Frank Ocean – Nights*
 
 ## Özellikler
 
@@ -20,9 +20,17 @@ Spotify'da çalan şarkıyı algılayıp masaüstünü o şarkıya göre değiş
 |---|---|
 | ![Ana pencere](docs/ana-pencere.jpg) | ![Ayarlar](docs/ayarlar.jpg) |
 
+**Widget** (örnek kapak ve sözlerle)
+
 ![Widget şekilleri](docs/widget.png)
 
+**Plak odası**
+
 ![Plak odası](docs/plak-odasi.jpg)
+
+**Canlı duvar kağıdı**
+
+![Canlı duvar kağıdı](docs/duvar-kagidi.jpg)
 
 ## Teknolojiler
 
