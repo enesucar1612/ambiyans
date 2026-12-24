@@ -2,6 +2,10 @@
 
 Spotify'da çalan şarkıyı algılayıp masaüstünü o şarkıya göre değiştiren müzik uygulaması. Renkler, arka plan ve senkron sözler albüm kapağına göre anında değişir. Hesap girişi ya da API anahtarı gerekmez.
 
+**[⬇ Windows için indir](https://github.com/enesucar1612/ambiyans/releases/download/v0.11.2/Ambiyans-Kurulum-0.11.2.zip)** · Windows 10 / 11 (64 bit) · sürüm 0.11.2 · 78 MB
+
+Zip dosyasını ayıkla, içindeki kurulum dosyasını aç. Uygulama imzalı olmadığı için Windows uyarı gösterebilir: "Ek bilgi" → "Yine de çalıştır".
+
 ![Tam ekran modu](docs/tam-ekran.jpg)
 
 *Görüntülerde çalanlar: Frank Ocean – Nights, Lil Uzi Vert – XO Tour Llif3*
@@ -61,7 +65,7 @@ Spotify ──► media.ps1 (WinRT + C#) ──JSON──► main.js ──IPC�
 - **Kaynak kullanımı:** Görünmeyen pencereler dondurulur, müzik durunca animasyonlar ve videolar durur. Plak odası yalnızca açıkken çalışır.
 - **Duvar kağıdı:** Pencere, Win32 ile masaüstü simgelerinin arkasındaki katmana yerleştirilir.
 
-## Çalıştırma
+## Kaynaktan çalıştırma
 
 Node.js 20 veya üstü gerekir. Windows 10 / 11 için geliştirildi. macOS desteği deneysel, gerçek bir cihazda henüz denenmedi.
 
