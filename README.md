@@ -73,7 +73,6 @@ docs/       ekran görüntüleri
 
 ## Notlar
 
-- Fikir olarak [Needle](https://needlemac.com) uygulamasından esinlenildi, kod sıfırdan yazıldı.
 - Spotify, Apple ve Deezer ile bir bağlantısı yoktur. Marka ve kapak hakları sahiplerine aittir.
 - `app/ui/fonts` içindeki yazı tipleri SIL Open Font License ile dağıtılır.
 
