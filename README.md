@@ -2,7 +2,7 @@
 
 Spotify'da çalan şarkıyı algılayıp masaüstünü o şarkıya göre değiştiren müzik uygulaması. Renkler, arka plan ve senkron sözler albüm kapağına göre anında değişir. Hesap girişi ya da API anahtarı gerekmez.
 
-**[⬇ Windows için indir](https://github.com/enesucar1612/ambiyans/releases/download/v0.11.2/Ambiyans-Kurulum-0.11.2.zip)** · Windows 10 / 11 (64 bit) · sürüm 0.11.2 · 78 MB
+**[⬇ Windows için indir](https://github.com/enesucar1612/ambiyans/releases/latest/download/Ambiyans-Kurulum.zip)** · Windows 10 / 11 (64 bit) · en son sürüm · 78 MB
 
 Zip dosyasını ayıkla, içindeki kurulum dosyasını aç. Uygulama imzalı olmadığı için Windows uyarı gösterebilir: "Ek bilgi" → "Yine de çalıştır".
 
