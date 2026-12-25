@@ -24,9 +24,11 @@ $StreamT = [Windows.Storage.Streams.IRandomAccessStreamWithContentType]
 $mgr = Await ($MgrT::RequestAsync()) $MgrT
 
 # oturumu önbellekte tut, her 2 saniyede bir yeniden seç (her döngüde aramak PowerShell'de yavaş)
+# zaman ölçümü: Windows'un kendi sayacı bilgisayar 24,9 gün açık kalınca eksiye döner, bu yüzden kendi kronometremiz
+$clk = [Diagnostics.Stopwatch]::StartNew()
 $script:sess = $null; $script:pickAt = 0
 function Pick {
-  $now = [Environment]::TickCount
+  $now = $clk.ElapsedMilliseconds
   if ($script:sess -and ($now - $script:pickAt) -lt 2000) { return $script:sess }
   $script:pickAt = $now
   $script:sess = PickNow
@@ -112,9 +114,9 @@ public class AmbFg {
 "@
 $fgDll = Join-Path $env:TEMP 'ambiyans_fg_v1.dll'
 try { if (Test-Path $fgDll) { Add-Type -Path $fgDll } else { Add-Type -TypeDefinition $fgSrc -OutputAssembly $fgDll; Add-Type -Path $fgDll } } catch { try { Add-Type -TypeDefinition $fgSrc } catch {} }
-$script:fgLast = -1; $script:fgAt = 0; $ourNames = @{}
+$script:fgLast = -1; $script:fgAt = -9999; $ourNames = @{}
 function CheckFg {
-  $now = [Environment]::TickCount
+  $now = $clk.ElapsedMilliseconds
   if (($now - $script:fgAt) -lt 1500) { return }
   $script:fgAt = $now
   $fpid = [uint32]0

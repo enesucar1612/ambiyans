@@ -1,7 +1,7 @@
 /* Ortak durum, renkler ve söz motoru — her pencerede yüklenir */
 const A = window.amb, R = document.documentElement;
 const $ = s => document.querySelector(s), $$ = s => [...document.querySelectorAll(s)];
-const S = { track: null, pos: null, lyrics: null, settings: {}, screen: null, pal: null };
+const S = { track: null, pos: null, lyrics: null, vol: null, settings: {}, screen: null, pal: null };
 const subs = [];
 const onUpdate = f => subs.push(f);
 const emit = k => subs.forEach(f => { try { f(k); } catch (e) { console.error(e); } });
@@ -21,6 +21,7 @@ const ICON = {
   lay: '<svg viewBox="0 0 24 24"><path d="M8 3h8v8H8zM4 14h16v2H4zm3 4h10v2H7z"/></svg>',
   x: '<svg viewBox="0 0 24 24"><path d="M6.4 5 12 10.6 17.6 5 19 6.4 13.4 12l5.6 5.6-1.4 1.4-5.6-5.6L6.4 19 5 17.6 10.6 12 5 6.4z"/></svg>',
   min: '<svg viewBox="0 0 24 24"><path d="M5 11h14v2H5z"/></svg>',
+  vol: '<svg viewBox="0 0 24 24"><path d="M3 9.2h4L12.4 4.6v14.8L7 14.8H3z"/><path class="w1" d="M14.6 8.6a4.6 4.6 0 0 1 0 6.8"/><path class="w2" d="M17 5.9a8.4 8.4 0 0 1 0 12.2"/><path class="mx" d="M15.4 9.4l5.2 5.2M20.6 9.4l-5.2 5.2"/></svg>',
   room: '<svg viewBox="0 0 24 24"><path d="M12 2a10 10 0 1 1 0 20 10 10 0 0 1 0-20zm0 2a8 8 0 1 0 0 16 8 8 0 0 0 0-16zm0 5a3 3 0 1 1 0 6 3 3 0 0 1 0-6zm0 2.2a.8.8 0 1 0 0 1.6.8.8 0 0 0 0-1.6zM18.6 5.4l1.4 1.4-3.2 3.2-1.4-1.4z"/></svg>',
 };
 function fillCtr() {
@@ -434,9 +435,54 @@ function glitchChars(t, i) {
 }
 function currentLine(t) { const i = curIdx(t); return i >= 0 ? (S.lyrics[i].text || '♪') : ''; }
 
+/* ---------- ses: yalnızca çalan uygulamanın sesi ----------
+   [data-vol] olan her yere simge + kaydırıcı konur. Fare tekerleği için volWheel(öğe), kısayollar için volStep / volMute. */
+const setVol = (v, m = false) => { if (!S.vol) return; S.vol = { v: Math.max(0, Math.min(1, v)), m }; volDraw(); A.cmd('vol', S.vol); };
+const volStep = d => { if (!S.vol) return; const v = S.vol.m ? 0 : S.vol.v; setVol(Math.round((v + d) * 100) / 100); volSay(); };
+const volMute = () => { if (!S.vol) return; if (S.vol.m || S.vol.v === 0) setVol(S.vol.v || .5); else setVol(S.vol.v, true); volSay(); };
+let volSay = () => {};
+function volDraw() {
+  const o = S.vol; R.classList.toggle('hasvol', !!o); if (!o) return;
+  const p = o.m ? 0 : o.v, pc = Math.round(p * 100), lv = p === 0 ? 0 : p < .5 ? 1 : 2;
+  $$('[data-vol]').forEach(e => {
+    e.dataset.lv = lv; e.style.setProperty('--v', p);
+    const s = e.querySelector('.vs'); s.setAttribute('aria-valuenow', pc); s.setAttribute('aria-valuetext', '%' + pc); s.title = 'Ses %' + pc;
+    const b = e.querySelector('.vb'); b.title = lv ? 'Sesi kapat' : 'Sesi aç'; b.setAttribute('aria-label', b.title);
+  });
+}
+function bindVol() {
+  $$('[data-vol]').forEach(e => {
+    e.classList.add('vol');
+    e.innerHTML = `<button class="vb">${ICON.vol}</button><div class="vs" role="slider" tabindex="0" aria-label="Ses düzeyi" aria-valuemin="0" aria-valuemax="100"><b><i></i></b><u></u></div>`;
+    e.querySelector('.vb').onclick = volMute;
+    const s = e.querySelector('.vs'); let id = null;
+    const at = x => { const r = s.getBoundingClientRect(); setVol((x.clientX - r.left - 6) / (r.width - 12)); };
+    s.addEventListener('pointerdown', x => { if (x.button !== 0) return; id = x.pointerId; s.setPointerCapture(id); s.classList.add('on'); at(x); });
+    s.addEventListener('pointermove', x => { if (id === x.pointerId) at(x); });
+    const up = () => { id = null; s.classList.remove('on'); };
+    s.addEventListener('pointerup', up); s.addEventListener('lostpointercapture', up);
+    s.addEventListener('keydown', x => { const d = { ArrowRight: .05, ArrowUp: .05, ArrowLeft: -.05, ArrowDown: -.05 }[x.key]; if (d) { x.preventDefault(); x.stopPropagation(); volStep(d); } });
+    volWheel(e);
+  });
+  volDraw();
+}
+// tekerlek: fare çentiğinde %4; dokunmatik yüzeyde küçük hareketler birikir
+function volWheel(el, skip) {
+  let acc = 0, last = 0;
+  el.addEventListener('wheel', e => {
+    if (!S.vol || e.ctrlKey || Math.abs(e.deltaY) <= Math.abs(e.deltaX) || (skip && e.target.closest(skip))) return;
+    e.preventDefault(); e.stopPropagation();
+    if (Date.now() - last > 300) acc = 0; last = Date.now();
+    acc += e.deltaMode ? e.deltaY * 33 : e.deltaY;
+    const n = Math.trunc(acc / 50); if (!n) return; acc -= n * 50;
+    volStep(-Math.max(-3, Math.min(3, n)) * .02);
+  }, { passive: false });
+}
+A.on('vol', v => { S.vol = v; volDraw(); });
+
 /* ---------- ortak bağlantılar ---------- */
 function bindCommon() {
-  fillCtr();
+  fillCtr(); bindVol(); onUpdate(k => { if (k === 'all') volDraw(); });
   document.addEventListener('click', e => {
     const b = e.target.closest('[data-act]'); if (!b) return;
     const a = b.dataset.act;

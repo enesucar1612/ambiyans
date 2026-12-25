@@ -21,7 +21,7 @@ app.setAppUserModelId('Ambiyans');
 
 let mainW, islandW, fullW, wallW, widgetW, roomW, ps, islandPoll, widgetDrag = null;
 const settings = { island: true, lyricsStyle: 'lines', fullLyrics: false, liveWall: false, fullLayout: 'side', bgMode: 'soft', widget: false, widgetTop: true, hideIcons: false, perf: 'auto', widgetLyrics: true, lyricsFont: 'default', motionCover: true, autoCollect: true, room: 'night', roomDay: false, roomWeather: true, roomQuality: '', roomVinyl: 'color', roomView: '', roomDeco: {}, roomWalls: {} };
-const state = { track: null, pos: null, lyrics: null };
+const state = { track: null, pos: null, lyrics: null, vol: null };
 const sPath = () => path.join(app.getPath('userData'), 'settings.json');
 function loadSettings() {
   try { Object.assign(settings, JSON.parse(fs.readFileSync(sPath(), 'utf8'))); } catch (e) {}
@@ -425,6 +425,7 @@ function shrinkDataUrl(u) { if (!u || u.length < 150000) return u; const b = Buf
 
 function handleMedia(m) {
   if (m.art) m.art = shrinkDataUrl(m.art);
+  if (m.t === 'vol') { gotVol(m); return; }
   if (m.t !== 'pos') log(m.t + ' ' + (m.title || '') + ' | ' + (m.album || '') + ' art=' + (m.art ? m.art.length : 0) + (m.ms != null ? ' ' + m.ms + ' ms' : ''));
   if (m.t === 'track') {
     warmNet(); durAtChange = (state.pos && state.pos.dur) || 0;
@@ -451,7 +452,7 @@ function handleMedia(m) {
     if (!state.track && state.pos && state.pos.status === 'None') return;
     state.track = null; state.lyrics = null; lyrSeq++; updateMotion(null);
     state.pos = { status: 'None', pos: 0, dur: 0, upd: Date.now() };
-    bc('track', null); bc('lyrics', null); bc('pos', state.pos);
+    bc('track', null); bc('lyrics', null); bc('pos', state.pos); gotVol(null);
   }
 }
 // daha önce doğrulanmış albüm kapakları: aynı albümden şarkı gelince kapak Spotify'ı beklemeden anında gelir
@@ -503,7 +504,7 @@ if application "Spotify" is running then
     set st to player state as string
     if st is not "stopped" then
       set t to current track
-      set out to "spotify" & tab & st & tab & (name of t) & tab & (artist of t) & tab & (album of t) & tab & (artwork url of t) & tab & (player position as string) & tab & ((duration of t) / 1000 as string)
+      set out to "spotify" & tab & st & tab & (name of t) & tab & (artist of t) & tab & (album of t) & tab & (artwork url of t) & tab & (player position as string) & tab & ((duration of t) / 1000 as string) & tab & (sound volume as string)
     end if
   end tell
 end if
@@ -512,7 +513,7 @@ if out is "none" and application "Music" is running then
     set st to player state as string
     if st is not "stopped" then
       set t to current track
-      set out to "music" & tab & st & tab & (name of t) & tab & (artist of t) & tab & (album of t) & tab & "" & tab & (player position as string) & tab & (duration of t as string)
+      set out to "music" & tab & st & tab & (name of t) & tab & (artist of t) & tab & (album of t) & tab & "" & tab & (player position as string) & tab & (duration of t as string) & tab & (sound volume as string)
     end if
   end tell
 end if
@@ -526,8 +527,9 @@ function pollMac() {
     if (err) { log('osascript ' + err.message.slice(0, 160)); return; }
     const p = String(out).trim().split('\t');
     if (p[0] === 'none' || p.length < 8) { macKey = ''; macPosKey = ''; return handleMedia({ t: 'none' }); }
-    const [appName, st, title, artist, album, artUrl, pos, dur] = p;
+    const [appName, st, title, artist, album, artUrl, pos, dur, vol] = p;
     macApp = appName === 'spotify' ? 'Spotify' : 'Music';
+    if (vol != null && Date.now() - volAt > 1500) { const v = num(vol) / 100; if (v > 0 || !(state.vol && state.vol.m)) gotVol({ v, m: false }); }
     const key = [appName, title, artist].join('|');
     if (key !== macKey) { macKey = key; handleMedia({ t: 'track', title, artist, album, art: '', artUrl: artUrl || '', app: macApp }); }
     const status = st === 'playing' ? 'Playing' : 'Paused';
@@ -556,6 +558,28 @@ const sendMedia = c => {
   }
   try { ps && ps.stdin.write(c + '\n'); } catch (e) {}
 };
+
+/* ---------------- ses düzeyi (yalnızca çalan uygulama) ----------------
+   { v: 0..1, m: sessiz }. Bilinmiyorsa null: arayüzde ses kontrolü hiç görünmez. */
+let volAt = 0, volT = null;
+function gotVol(m) {
+  const n = m && m.v >= 0 ? { v: Math.min(1, +m.v), m: !!m.m } : null;
+  // kullanıcı sürüklerken köprüden gelen biraz eski değer çubuğu geri zıplatmasın
+  if (n && state.vol && Date.now() - volAt < 400) return;
+  if (JSON.stringify(n) === JSON.stringify(state.vol)) return;
+  state.vol = n; bc('vol', n);
+}
+function setVol(a) {
+  if (!state.vol || !a) return;
+  const v = Number.isFinite(+a.v) ? Math.max(0, Math.min(1, +a.v)) : state.vol.v, m = !!a.m;
+  state.vol = { v, m }; volAt = Date.now(); bc('vol', state.vol);
+  if (volT) return;                       // art arda gelen değişiklikler birleşir: en çok 30 ms'de bir gönderilir
+  volT = setTimeout(() => {
+    volT = null; if (!state.vol) return;
+    if (IS_MAC) macTell('set sound volume to ' + Math.round((state.vol.m ? 0 : state.vol.v) * 100));
+    else sendMedia('vol:' + state.vol.v.toFixed(3) + ':' + (state.vol.m ? 1 : 0));
+  }, 30);
+}
 
 /* ---------------- eşleştirme yardımcıları ---------------- */
 const UA = { headers: { 'User-Agent': 'Ambiyans/0.2 (personal desktop app)' } };
@@ -1112,6 +1136,7 @@ ipcMain.on('cmd', (e, c, a) => {
   switch (c) {
     case 'toggle': case 'next': case 'prev': sendMedia(c); break;
     case 'seek': sendMedia('seek:' + Number(a).toFixed(2)); break;
+    case 'vol': setVol(a); break;
     case 'full': toggleFull(); break;
     case 'room': openRoom(); break;
     case 'closeRoom': if (alive(roomW)) roomW.close(); break;

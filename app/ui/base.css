@@ -70,6 +70,17 @@ svg { display: block; }
 .ctr .pp:hover { background: var(--c1); filter: brightness(1.08); }
 .ctr .pp svg { width: 26px; height: 26px; }
 .i-pause { display: none; } .playing .i-pause { display: block; } .playing .i-play { display: none; }
+/* ses: simge + kaydırıcı. Ses bilgisi yoksa hiç görünmez */
+.vol { display: none; align-items: center; gap: 2px; min-width: 0; --v: 1; } .hasvol .vol { display: flex; }
+.vb { width: 28px; height: 28px; border-radius: 50%; display: grid; place-items: center; flex: none; opacity: .8; transition: background .15s, opacity .15s; }
+.vb:hover { background: rgb(255 255 255 / .14); opacity: 1; }
+.vb svg { width: 18px; height: 18px; fill: currentColor; } .vb :is(.w1, .w2, .mx) { fill: none; stroke: currentColor; stroke-width: 1.9; stroke-linecap: round; transition: opacity .15s; }
+.vol:not([data-lv="0"]) .mx, .vol[data-lv="0"] :is(.w1, .w2), .vol[data-lv="1"] .w2 { opacity: 0; }
+.vs { position: relative; flex: 1; min-width: 0; height: 24px; display: flex; align-items: center; padding: 0 6px; cursor: pointer; touch-action: none; border-radius: 8px; }
+.vs b { width: 100%; height: 4px; border-radius: 9px; background: rgb(255 255 255 / .2); overflow: hidden; } .vs i { display: block; height: 100%; background: #fff; transform-origin: 0 50%; transform: scaleX(var(--v)); }
+.vs u { position: absolute; top: 50%; left: calc(6px + (100% - 12px) * var(--v)); width: 12px; height: 12px; margin: -6px 0 0 -6px; border-radius: 50%; background: #fff; box-shadow: 0 1px 5px rgb(0 0 0 / .5); transform: scale(0); transition: transform .15s; }
+.vol:hover .vs u, .vs:focus-visible u, .vs.on u { transform: none; }
+
 .bar { height: 18px; display: flex; align-items: center; cursor: pointer; }
 .bar b { width: 100%; height: 5px; border-radius: 9px; background: rgb(255 255 255 / .2); overflow: hidden; display: block; transition: height .15s; }
 .bar:hover b { height: 7px; }

@@ -119,6 +119,16 @@ button { cursor: pointer; }
 @container (max-width: 300px) { .m-bar .tools button:is(#bLyr, [data-act]) { display: none; } }
 .m-bar .thin { display: block; position: absolute; left: 30px; right: 30px; bottom: 0; height: 2px; } .m-bar .thin b { height: 2px; background: rgb(255 255 255 / .12); }
 .thin { display: none; }
+/* ses: ilerlemenin yanında, düğmelerin altında; tekerlekle her yerden ayarlanır (üstte küçük gösterge çıkar) */
+.info .vol { grid-area: vol; margin: 4px 0 6px; height: 16px; } .info .vb { width: 26px; height: 26px; } .info .vb svg { width: 16px; height: 16px; } .info .vs u { width: 10px; height: 10px; margin: -5px 0 0 -5px; }
+.hasvol body:not(.m-tall, .m-bar) .ctli { grid-template-areas: "gap gap" "t ctr" "a ctr" "bar vol"; }
+.hasvol .m-tall .ctli { grid-template-areas: "gap" "t" "a" "bar" "ctr" "vol"; } .m-tall .info .vol { width: 100%; max-width: 170px; justify-self: center; margin: 0 0 8px; padding-right: 10px; }
+.m-bar .info .vol { display: none; }
+.osd { position: absolute; top: 12px; left: 12px; z-index: 7; display: flex; align-items: center; gap: 4px; height: 31px; padding: 0 12px 0 5px; border-radius: 99px; pointer-events: none; opacity: 0; transition: opacity .18s;
+  background: rgb(18 18 18 / .72); box-shadow: inset 0 0 0 1px rgb(255 255 255 / .13); }
+.osd.on { opacity: 1; } .osd .vs { display: none; } .osd .vb { width: 24px; height: 24px; opacity: 1; } .osd .vb svg { width: 15px; height: 15px; } .osd em { font: 650 12.5px/1 var(--font); font-variant-numeric: tabular-nums; min-width: 2.6em; }
+.m-bar .wg:has(.osd.on) .tools { opacity: 0; } @container (max-width: 270px) { .tools:has(~ .osd.on) { opacity: 0 !important; } }
+.m-bar .osd { top: 50%; left: calc(100cqh + 4px); margin-top: -15.5px; }
 @keyframes spin { to { rotate: 360deg; } }
 </style>
 </head>
@@ -133,6 +143,7 @@ button { cursor: pointer; }
       <div class="t" data-f="t"></div><div class="a" data-f="a"></div>
       <div class="ctr" data-auto></div>
       <div class="bar" data-seek><b><i></i></b></div>
+      <div data-vol></div>
     </div></div>
   </div>
   <div class="bar thin" aria-hidden="true"><b><i></i></b></div>
@@ -145,12 +156,15 @@ button { cursor: pointer; }
     <button data-act="full" title="Tam ekran" aria-label="Tam ekran"></button>
     <button id="bHide" title="Widget'ı kapat" aria-label="Widget'ı kapat"></button>
   </div>
+  <div class="osd" id="osd" role="status"><span data-vol></span><em></em></div>
   <div class="crn" aria-hidden="true"></div><div class="rim" aria-hidden="true"></div>
 </div>
 <script src="shared.js"></script>
 <script>
 {
   bindCommon();
+  let ot; volSay = () => { const o = $('#osd'); o.querySelector('em').textContent = '%' + Math.round((S.vol.m ? 0 : S.vol.v) * 100); o.classList.add('on'); clearTimeout(ot); ot = setTimeout(() => o.classList.remove('on'), 1100); };
+  volWheel($('#wg'));
   $('#bSize').innerHTML = '<svg viewBox="0 0 24 24"><path d="M4 4h7v2H6v5H4zm16 16h-7v-2h5v-5h2z"/></svg>';
   $('.tools [data-act=full]').innerHTML = ICON.full; $('#bHide').innerHTML = ICON.x;
   $('#bHide').onclick = () => A.cmd('hideWidget');
@@ -224,7 +238,7 @@ button { cursor: pointer; }
     const qx = Math.abs(x - W / 2) - (W / 2 - R), qy = Math.abs(y - H / 2) - (H / 2 - R);
     const depth = R - Math.hypot(Math.max(qx, 0), Math.max(qy, 0)) - Math.min(Math.max(qx, qy), 0);   // kenardan içeri uzaklık
     const c = Math.max(18, Math.min(40, Math.min(W, H) * .3)), corner = (x < c || x > W - c) && (y < c || y > H - c);
-    const inBtn = e.target.closest && e.target.closest('button, .bar[data-seek]');
+    const inBtn = e.target.closest && e.target.closest('button, .bar[data-seek], .vs');
     wg.style.setProperty('--mx', x + 'px'); wg.style.setProperty('--my', y + 'px');
     if (depth > (inBtn ? 4 : corner ? 15 : 8)) return '';
     const v = y < c ? 'n' : y > H - c ? 's' : '', h = x < c ? 'w' : x > W - c ? 'e' : '';
@@ -263,7 +277,7 @@ button { cursor: pointer; }
   wg.addEventListener('pointerdown', e => {
     if (e.button !== 0) return;
     const dir = hover(e);
-    if (!dir && e.target.closest('.bar[data-seek]')) return;
+    if (!dir && e.target.closest('.bar[data-seek], .vs')) return;
     const btn = !dir && e.target.closest('button');       // düğmeden tutup sürüklemek de olur; oynatmadan bırakılırsa normal tıklamadır
     if (dir) { e.stopPropagation(); wg.classList.add('sizing'); }
     downOnCover = !btn && mode === 'bar' && !!e.target.closest('.cv');   // büyük şekillerde kapak her yeri kaplıyor: yanlışlıkla duraklatmasın
@@ -273,7 +287,7 @@ button { cursor: pointer; }
   wg.addEventListener('pointermove', move); wg.addEventListener('pointerup', end); wg.addEventListener('lostpointercapture', end);
   addEventListener('pointerup', end);
   wg.addEventListener('pointerleave', () => { if (!op) { wg.classList.remove('edge'); wg.style.cursor = ''; } });
-  wg.addEventListener('dblclick', e => { if (e.target.closest('button, .bar') || (mode === 'bar' && e.target.closest('.cv')) || zone(e)) return; const [w, h] = document.body.classList.contains('m-bar') ? SIZES[0] : SIZES[3]; A.cmd('widgetBounds', { x: screenX, y: screenY, w, h }); setTimeout(() => A.cmd('widgetDrop'), 80); });
+  wg.addEventListener('dblclick', e => { if (e.target.closest('button, .bar, .vol') || (mode === 'bar' && e.target.closest('.cv')) || zone(e)) return; const [w, h] = document.body.classList.contains('m-bar') ? SIZES[0] : SIZES[3]; A.cmd('widgetBounds', { x: screenX, y: screenY, w, h }); setTimeout(() => A.cmd('widgetDrop'), 80); });
 }
 </script>
 </body>

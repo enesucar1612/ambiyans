@@ -44,6 +44,7 @@ body { background: #000; }
 .hud .tools button[aria-pressed=true] { color: var(--c1); opacity: 1; }
 .hud .tools svg { width: 20px; height: 20px; fill: currentColor; }
 .hud .row2 { grid-column: 1 / -1; display: grid; grid-template-columns: auto minmax(0, 1fr) 90px; gap: 14px; align-items: center; }
+.hasvol .hud .row2 { grid-template-columns: auto minmax(0, 1fr) 90px 138px; }
 .hud .r3 { grid-column: 1 / -1; display: grid; grid-template-columns: 34px minmax(0, 1fr) 34px; gap: 6px; align-items: start; }
 .hud .r3 > button { width: 34px; height: 30px; border-radius: 99px; background: rgb(255 255 255 / .1); display: grid; place-items: center; font-size: 18px; line-height: 1; }
 .hud .r3 > button:hover { background: rgb(255 255 255 / .22); }
@@ -91,6 +92,7 @@ body { background: #000; }
     <div class="ctr" data-auto></div>
     <div class="bar" data-seek><b><i></i></b></div>
     <div class="tm"><span data-f="cur">0:00</span><span data-f="dur">0:00</span></div>
+    <div data-vol></div>
   </div>
   <div class="r3"><button id="sl" aria-label="Sola kaydır">‹</button><div class="row3" id="styles" aria-label="Söz stili ve arka plan"></div><button id="sr" aria-label="Sağa kaydır">›</button></div>
 </div>
@@ -175,6 +177,8 @@ body { background: #000; }
     if (fresh) { ++seq; clearTimeout(waitT); waitT = setTimeout(() => { if (bigKey === key && S.track && !S.track.hi && S.track.art) showBig(S.track.art); }, 900); }
   });
   if (mode === 'full') {
+    volSay = () => flash(S.vol.m || !S.vol.v ? 'Ses kapalı' : 'Ses %' + Math.round(S.vol.v * 100));
+    volWheel(document.body, '#styles');
     let ht, overHud = false;
     const poke = () => { document.body.classList.add('show'); document.body.classList.remove('hide-cursor'); clearTimeout(ht); ht = setTimeout(() => { if (overHud) return; document.body.classList.replace('show', 'hide-cursor') || document.body.classList.add('hide-cursor'); }, 2500); };
     addEventListener('mousemove', poke); poke();
@@ -191,6 +195,9 @@ body { background: #000; }
       else if (e.key === 'y' || e.key === 'Y') cycleFont(e.shiftKey ? -1 : 1);
       else if (e.key === 'b' || e.key === 'B') toggleBg();
       else if (e.code === 'Space') { e.preventDefault(); A.cmd('toggle'); }
+      else if (e.key === 'ArrowUp') volStep(.05);
+      else if (e.key === 'ArrowDown') volStep(-.05);
+      else if (e.key === 'm' || e.key === 'M') volMute();
       else if (e.key === 'ArrowRight') A.cmd('next');
       else if (e.key === 'ArrowLeft') A.cmd('prev');
     });

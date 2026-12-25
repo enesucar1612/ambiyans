@@ -31,6 +31,10 @@ main { position: relative; z-index: 1; flex: 1; min-height: 0; display: grid; gr
 .np .a { font-size: 13px; text-align: center; margin-top: -6px; }
 .np .ctr { gap: 6px; }
 .np .ctr button { width: 40px; height: 40px; } .np .ctr .pp { width: 48px; height: 48px; }
+.np .vol { width: 100%; max-width: 172px; margin: -2px auto 0; padding-right: 12px; }
+/* alçak pencerede şarkı adı sıkışıp kaybolmasın: kapak küçülür */
+.np :is(.t, .a) { flex: none; }
+@media (max-height: 420px) { .hasvol .art { height: clamp(70px, calc(100vh - 256px), 190px); margin-bottom: 0; } .hasvol .np { gap: 4px; padding: 8px 16px 6px; } }
 
 /* sağ: sekmeler */
 .np.glass, .side.glass { background-color: rgb(0 0 0 / .24); }
@@ -95,6 +99,7 @@ main { position: relative; z-index: 1; flex: 1; min-height: 0; display: grid; gr
     <div class="t" data-f="t"></div><div class="a" data-f="a"></div>
     <div><div class="bar" data-seek><b><i></i></b></div><div class="tm"><span data-f="cur">0:00</span><span data-f="dur">0:00</span></div></div>
     <div class="ctr" data-auto></div>
+    <div data-vol></div>
   </section>
 
   <section class="side glass">
@@ -128,7 +133,7 @@ main { position: relative; z-index: 1; flex: 1; min-height: 0; display: grid; gr
         <div class="row"><span class="lb">Performans<small id="perfNote"></small></span><span class="seg" id="perf"><button data-v="auto">Otomatik</button><button data-v="lite">Hafif</button><button data-v="full">Tam</button></span></div>
         <div class="row"><span class="lb">Sorun raporu<small>Bir şey ters giderse kopyala ve gönder</small></span><button class="btn" id="bReport">Kopyala</button></div>
         <div class="row"><span class="lb">Ambiyans'ı tamamen kapat<small>Pencereyi kapatınca uygulama saatin yanındaki simgede çalışmaya devam eder</small></span><button class="btn" id="bQuit">Çık</button></div>
-        <p class="keys">Kısayollar: Ctrl+Alt+F tam ekran · tam ekranda L sözler, S stil, Y yazı tipi, B arka plan, C kapak, W duvar kağıdı</p>
+        <p class="keys">Kısayollar: Ctrl+Alt+F tam ekran · tam ekranda ↑ ↓ ses, M sessiz, L sözler, S stil, Y yazı tipi, B arka plan, C kapak, W duvar kağıdı</p>
       </details>
     </div>
   </section>
@@ -141,7 +146,7 @@ main { position: relative; z-index: 1; flex: 1; min-height: 0; display: grid; gr
   $$('[data-i]').forEach(e => e.innerHTML = ICON[e.dataset.i]);
   if (navigator.userAgent.includes('Mac')) $('.keys').textContent = $('.keys').textContent.replace('Ctrl+Alt+F', '⌘⌥F');
   $('#bMin').onclick = () => A.cmd('min'); $('#bX').onclick = () => A.cmd('quit');
-  bindCommon();
+  bindCommon(); volWheel($('.np'));
   const ly = new Lyrics($('#ly'));
   $$('.tabs button').forEach(b => b.onclick = () => {
     $$('.tabs button').forEach(x => x.setAttribute('aria-selected', x === b));
