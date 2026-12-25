@@ -6,13 +6,17 @@
 <link rel="stylesheet" href="base.css">
 <style>
 html, body { background: transparent !important; }
-body { display: flex; justify-content: center; align-items: flex-start; }
-.isl { position: relative; width: 540px; height: 196px; cursor: default; isolation: isolate;
+/* kapalı bar pencerede hep (330, 160) noktasındadır (main.js IO ile aynı); --ox / --oy: barın açık paneldeki yeri */
+.isl { --ox: 165px; --oy: 0px; --r: 0 0 20px 20px; --rb: 0 0 34px 34px; position: absolute; left: calc(330px - var(--ox)); top: calc(160px - var(--oy)); width: 540px; height: 196px; cursor: default; isolation: isolate;
   /* boyut değiştirmek yerine görünen alan kırpılarak açılır: sayfa her karede yeniden düzenlenmez, akıcı olur */
-  clip-path: inset(0 165px 160px 165px round 0 0 20px 20px);
+  clip-path: inset(var(--oy) calc(330px - var(--ox)) calc(160px - var(--oy)) var(--ox) round var(--r));
   transition: clip-path .46s cubic-bezier(.3, 1.22, .42, 1); will-change: clip-path;
   background: color-mix(in srgb, var(--dk) 60%, #000); }
-.isl.open { clip-path: inset(0 0 0 0 round 0 0 34px 34px); transition-duration: .5s; }
+.isl.open { clip-path: inset(0 0 0 0 round var(--rb)); transition-duration: .5s; }
+.isl.free { --r: 18px; --rb: 30px; } .isl.bottom { --r: 20px 20px 0 0; --rb: 34px 34px 0 0; }
+.isl.moved, .isl.drag { transition: none; } .isl.open { cursor: grab; } .isl button, .isl .bar { cursor: pointer; }
+/* sürüklerken: cam çerçeve parlar */
+.mini::after { content: ''; position: absolute; inset: 0; border-radius: var(--r); box-shadow: inset 0 0 0 1px rgb(255 255 255 / .14); transition: box-shadow .2s; } .drag .mini::after { box-shadow: inset 0 0 0 2px var(--hl); }
 /* tema: tam ekrandaki gibi kapağın bulanık renkleri (küçükken de hafifçe) */
 .isl::before { content: ''; position: absolute; inset: -20%; z-index: -2; background: var(--blur) center/cover; opacity: .7; transition: opacity .5s; }
 .vivid .isl::before { background-image: var(--blurv); }
@@ -23,7 +27,7 @@ body { display: flex; justify-content: center; align-items: flex-start; }
   box-shadow: inset 0 -1px 0 rgb(255 255 255 / .14); transition: background .5s; }
 .isl.open::after { background: radial-gradient(120% 120% at 20% 0%, rgb(255 255 255 / .12), transparent 55%), linear-gradient(rgb(0 0 0 / .14), rgb(0 0 0 / .42)); }
 /* kapalı hal */
-.mini { position: absolute; left: 165px; top: 0; width: 210px; height: 36px; display: flex; align-items: center; gap: 8px; padding: 0 14px 0 9px; transition: opacity .18s; }
+.mini { position: absolute; left: var(--ox); top: var(--oy); width: 210px; height: 36px; display: flex; align-items: center; gap: 8px; padding: 0 14px 0 9px; transition: opacity .18s; }
 .open .mini { opacity: 0; pointer-events: none; }
 .mini .cover { width: 24px; height: 24px; border-radius: 7px; flex: none; }
 .mini .t { flex: 1; font-size: 12.5px; font-weight: 600; opacity: .95; text-shadow: 0 1px 6px rgb(0 0 0 / .5); }
@@ -35,7 +39,7 @@ body { display: flex; justify-content: center; align-items: flex-start; }
 .eq i:nth-child(4) { animation-delay: -.15s !important; animation-duration: .8s !important; }
 @keyframes eq { 0% { transform: scaleY(.25); } 100% { transform: scaleY(1); } }
 /* açık hal */
-.big { position: absolute; left: 0; top: 0; width: 540px; height: 196px; padding: 18px 22px 16px; display: grid; grid-template-columns: 112px minmax(0, 1fr); gap: 18px; opacity: 0; transform: translateY(-6px) scale(.96); transform-origin: top center; transition: opacity .2s, transform .35s cubic-bezier(.2, .9, .3, 1); pointer-events: none; will-change: opacity, transform; }
+.big { position: absolute; left: 0; top: 0; width: 540px; height: 196px; padding: 18px 22px 16px; display: grid; grid-template-columns: 112px minmax(0, 1fr); gap: 18px; opacity: 0; transform: scale(.96); transform-origin: calc(var(--ox) + 105px) calc(var(--oy) + 18px); transition: opacity .2s, transform .35s cubic-bezier(.2, .9, .3, 1); pointer-events: none; will-change: opacity, transform; }
 .open .big { opacity: 1; transform: none; pointer-events: auto; transition-delay: .08s; }
 .info .t, .info .a { text-shadow: 0 1px 8px rgb(0 0 0 / .45); }
 .big .cover { width: 112px; height: 112px; border-radius: 18px; box-shadow: 0 12px 30px -8px rgb(0 0 0 / .7); }
@@ -82,6 +86,24 @@ body { display: flex; justify-content: center; align-items: flex-start; }
   // açma/kapama ana süreçten gelir (imleç takibi orada)
   A.on('islandEnter', () => { clearTimeout(tc); clearTimeout(to); to = setTimeout(() => isl.classList.add('open'), 40); });
   A.on('islandLeave', () => { clearTimeout(to); isl.classList.remove('open'); });
+  // barın yeri ana süreçten gelir: bar ekrandaki yerinde kalır, panelin açılacağı yön değişir
+  const geo = g => {
+    isl.classList.add('moved'); isl.style.setProperty('--ox', g.ox + 'px'); isl.style.setProperty('--oy', g.oy + 'px');
+    isl.classList.toggle('free', g.dock === 'free'); isl.classList.toggle('bottom', g.dock === 'bottom');
+    void isl.offsetWidth; isl.classList.remove('moved');
+  };
+  const q = new URLSearchParams(location.search); if (q.get('dock')) geo({ ox: +q.get('ox'), oy: +q.get('oy'), dock: q.get('dock') });
+  A.on('islandGeo', geo);
+  // düğme ve çubuk dışında bir yerden tutup sürükleyince bar kapanır ve imleçle birlikte gelir
+  let dn = null;
+  const drop = () => { if (!dn) return; const m = dn.moved; dn = null; if (m) { isl.classList.remove('drag'); A.cmd('islandDrag', 0); } };
+  isl.addEventListener('pointerdown', e => { if (e.button !== 0 || e.target.closest('button, .bar')) return; dn = { id: e.pointerId, x: e.screenX, y: e.screenY, moved: false }; isl.setPointerCapture(e.pointerId); });
+  isl.addEventListener('pointermove', e => {
+    if (!dn) return; if (!(e.buttons & 1)) return drop();
+    if (dn.moved || Math.hypot(e.screenX - dn.x, e.screenY - dn.y) < 6) return;
+    dn.moved = true; clearTimeout(to); isl.classList.add('drag'); isl.classList.remove('open'); A.cmd('islandDrag', 1);
+  });
+  isl.addEventListener('pointerup', drop); isl.addEventListener('pointercancel', drop); isl.addEventListener('lostpointercapture', drop);
   const line = $('#line'); let last = '';
   setInterval(() => { if (document.hidden || S.frozen || !isl.classList.contains('open')) return; const l = S.lyrics && S.lyrics.length ? currentLine(now()) : ''; if (l !== last) { last = l; line.classList.add('swap'); setTimeout(() => { line.textContent = l; line.classList.remove('swap'); }, 160); } }, 150);
 }

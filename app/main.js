@@ -153,39 +153,87 @@ function makeMain() {
   mainW.on('closed', () => { mainW = null; if (!app.isQuitting) hintTray(); });
 }
 
+/* Kapalı bar (IM) pencerenin hep aynı noktasında (IO) durur; açılan panel (IP) onun çevresinde yer bulur:
+   ekran kenarına yakınsa içeri kayar, alta yakınsa yukarı doğru açılır. Pencere saydamdır ve ekrandan taşabilir. */
+const IM = { w: 210, h: 36 }, IP = { w: 540, h: 196 }, IO = { x: 330, y: 160 }, IWIN = { width: 870, height: 356 };
+let islandAt = null, islandGeo = null, islandDrag = null, islandWait = false;
+const clampN = (v, a, b) => Math.max(a, Math.min(b, v));
+// istenen yeri ekrana sığdırır; üst ortaya ve kenarlara yaklaşınca oturur (snap)
+function islandFit(p, snap) {
+  const d = p ? screen.getDisplayNearestPoint({ x: Math.round(p.x + IM.w / 2), y: Math.round(p.y + IM.h / 2) }) : screen.getPrimaryDisplay();
+  const L = d.bounds.x, Rr = L + d.bounds.width, T = IS_MAC ? d.workArea.y : d.bounds.y, B = d.workArea.y + d.workArea.height;
+  const mid = Math.round(L + (d.bounds.width - IM.w) / 2);
+  let x = p ? clampN(Math.round(p.x), L, Rr - IM.w) : mid, y = p ? clampN(Math.round(p.y), T, B - IM.h) : T;
+  if (snap) {
+    if (y - T < 16) y = T; else if (B - IM.h - y < 16) y = B - IM.h;
+    if (Math.abs(x - mid) < 22) x = mid; else if (x - L < 16) x = L; else if (Rr - IM.w - x < 16) x = Rr - IM.w;
+  }
+  const px = clampN(x - IO.x / 2, L, Rr - IP.w), up = y + IP.h > B;
+  return { x, y, ox: x - px, oy: up ? IP.h - IM.h : 0, dock: y === T ? 'top' : y === B - IM.h ? 'bottom' : 'free', home: y === T && x === mid };
+}
+function islandPut(g) {
+  islandAt = { x: g.x, y: g.y };
+  // boyut her seferinde birlikte verilir: farklı ölçekli ekranlar arasında pencere kendiliğinden büyümesin
+  if (alive(islandW)) islandW.setBounds({ x: g.x - IO.x, y: g.y - IO.y, ...IWIN });
+  const n = { ox: g.ox, oy: g.oy, dock: g.dock };
+  if (JSON.stringify(n) !== JSON.stringify(islandGeo)) { islandGeo = n; if (alive(islandW)) islandW.webContents.send('islandGeo', n); }
+}
 function makeIsland() {
   if (alive(islandW)) return;
-  const d = screen.getPrimaryDisplay();
-  const W = 580, H = 230;
+  const g = islandFit(settings.islandPos); islandGeo = null; islandDrag = null; islandWait = false;
   islandW = mk('island.html', {
-    width: W, height: H, x: Math.round(d.bounds.x + (d.bounds.width - W) / 2), y: IS_MAC ? d.workArea.y : d.bounds.y,
+    ...IWIN, x: g.x - IO.x, y: g.y - IO.y, enableLargerThanScreen: true,
     frame: false, transparent: true, resizable: false, movable: false, skipTaskbar: true,
     alwaysOnTop: true, focusable: false, hasShadow: false, backgroundColor: '#00000000',
-  });
+  }, { ox: g.ox, oy: g.oy, dock: g.dock });
+  islandPut(g);
   islandW.setAlwaysOnTop(true, 'screen-saver');
   islandW.setIgnoreMouseEvents(true);
-  islandW.once('ready-to-show', () => islandW.showInactive());
+  islandW.once('ready-to-show', () => { islandPut(islandFit(settings.islandPos)); islandW.showInactive(); });
   startIslandWatch();
+}
+// sürükleme: bar imlecin altında gelir; bırakılınca yeri kaydedilir (üst ortaya bırakılırsa varsayılana döner)
+function dragIsland(on) {
+  if (on) {
+    if (islandDrag || !alive(islandW)) return;
+    clearTimeout(islandOff);
+    islandDrag = setInterval(() => {
+      if (!alive(islandW)) { clearInterval(islandDrag); islandDrag = null; return; }
+      const c = screen.getCursorScreenPoint(); islandPut(islandFit({ x: c.x - IM.w / 2, y: c.y - IM.h / 2 }, true));
+    }, 10);
+  } else if (islandDrag) {
+    clearInterval(islandDrag); islandDrag = null;
+    const g = islandFit(islandAt); islandPut(g);
+    settings.islandPos = g.home && screen.getDisplayMatching({ ...islandAt, width: IM.w, height: IM.h }).id === screen.getPrimaryDisplay().id ? null : { ...islandAt };
+    saveSettings(); bc('settings', settings);
+    // bırakır bırakmaz yeniden açılmasın: imleç bir kez dışarı çıkana kadar kapalı kalır ve tıklamalar arkaya geçer
+    islandHover = false; islandWait = true; islandW.setIgnoreMouseEvents(true);
+  }
 }
 // İmleç üst barın üzerine gelince pencere tıklanabilir olur ve açılır; çıkınca kapanır ve tıklamalar
 // yeniden arkaya geçer. Bu, her bilgisayarda aynı çalışır (fare olayı yönlendirmesine bağlı değil).
-let islandHover = false, islandOff = null;
+let islandHover = false, islandOff = null, islandIn = 0;
 function startIslandWatch() {
-  clearTimeout(islandPoll); islandHover = false;
-  // imleç üst kenara yakınken sık (40 ms), uzaktayken seyrek (250 ms) bakılır: hem hızlı açılır hem işlemciyi yormaz
+  clearTimeout(islandPoll); islandHover = false; islandIn = 0;
+  // imleç yakınken sık (40 ms), uzaktayken seyrek (250 ms) bakılır: hem hızlı açılır hem işlemciyi yormaz
   const tick = () => {
     if (!alive(islandW)) return;
-    const c = screen.getCursorScreenPoint(), b = islandW.getBounds();
-    const pw = islandHover ? 540 : 214, ph = islandHover ? 200 : 40;
-    const x0 = b.x + (b.width - pw) / 2, inside = islandW.isVisible() && c.x >= x0 && c.x <= x0 + pw && c.y >= b.y && c.y <= b.y + ph;
-    if (inside && !islandHover) {
-      islandHover = true; clearTimeout(islandOff);
-      islandW.setIgnoreMouseEvents(false); islandW.webContents.send('islandEnter');
-    } else if (!inside && islandHover) {
-      islandHover = false; islandW.webContents.send('islandLeave');
-      clearTimeout(islandOff); islandOff = setTimeout(() => { if (alive(islandW) && !islandHover) islandW.setIgnoreMouseEvents(true); }, 350);
+    const c = screen.getCursorScreenPoint(), m = islandAt, g = islandGeo;
+    if (!islandDrag) {
+      const r = islandHover ? { x: m.x - g.ox, y: m.y - g.oy, ...IP } : { ...m, ...IM };
+      const inside = islandW.isVisible() && c.x >= r.x - 2 && c.x <= r.x + r.w + 2 && c.y >= r.y && c.y <= r.y + r.h + 4;
+      if (!inside) islandWait = false;
+      // üzerinden geçip giden imleç barı açmasın: kısa bir an durması beklenir
+      if (inside && !islandHover && !islandWait) { if (!islandIn) islandIn = Date.now(); } else islandIn = 0;
+      if (islandIn && Date.now() - islandIn >= 110) {
+        islandIn = 0; islandHover = true; clearTimeout(islandOff);
+        islandW.setIgnoreMouseEvents(false); islandW.webContents.send('islandEnter');
+      } else if (!inside && islandHover) {
+        islandHover = false; islandW.webContents.send('islandLeave');
+        clearTimeout(islandOff); islandOff = setTimeout(() => { if (alive(islandW) && !islandHover && !islandDrag) islandW.setIgnoreMouseEvents(true); }, 120);
+      }
     }
-    const near = islandHover || (c.y < b.y + 260 && Math.abs(c.x - (b.x + b.width / 2)) < 420);
+    const near = islandHover || islandDrag || (Math.abs(c.y - m.y) < 260 && Math.abs(c.x - (m.x + IM.w / 2)) < 420);
     islandPoll = setTimeout(tick, near ? 40 : 250);
   };
   tick();
@@ -1146,6 +1194,8 @@ ipcMain.on('cmd', (e, c, a) => {
     case 'quit': if (alive(mainW)) mainW.close(); break; // pencereyi kapat, uygulama tepside kalır
     case 'show': showMain(); break;
     case 'exit': app.quit(); break;
+    case 'islandDrag': dragIsland(!!a); break;
+    case 'islandHome': dragIsland(false); settings.islandPos = null; saveSettings(); bc('settings', settings); if (alive(islandW)) islandPut(islandFit(null)); break;
     case 'islandMouse': break; // eski sürüm uyumu: artık ana süreç izliyor
     case 'widgetBounds':
       if (alive(widgetW) && a) {

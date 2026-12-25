@@ -124,7 +124,7 @@ main { position: relative; z-index: 1; flex: 1; min-height: 0; display: grid; gr
       </div>
       <details class="more">
         <summary>Diğer ayarlar</summary>
-        <div class="row"><span class="lb">Üst bar</span><button class="sw" role="switch" data-k="island" aria-label="Üst bar"></button></div>
+        <div class="row"><span class="lb">Üst bar<small>Tutup istediğin yere sürükleyebilirsin</small></span><button class="btn" id="bHome" hidden>Üst ortaya al</button><button class="sw" role="switch" data-k="island" aria-label="Üst bar"></button></div>
         <div class="row"><span class="lb">Tam ekranda sözler</span><button class="sw" role="switch" data-k="fullLyrics" aria-label="Tam ekranda sözler"></button></div>
         <div class="row"><span class="lb">Widget hep üstte</span><button class="sw" role="switch" data-k="widgetTop" aria-label="Widget hep üstte"></button></div>
         <div class="row"><span class="lb">Masaüstü simgelerini gizle</span><button class="sw" role="switch" data-k="hideIcons" aria-label="Masaüstü simgelerini gizle"></button></div>
@@ -152,7 +152,9 @@ main { position: relative; z-index: 1; flex: 1; min-height: 0; display: grid; gr
     $$('.tabs button').forEach(x => x.setAttribute('aria-selected', x === b));
     $$('.pane').forEach(p => p.classList.toggle('on', p.id === b.dataset.p));
   });
+  $('#bHome').onclick = () => A.cmd('islandHome');
   const syncSettings = () => {
+    $('#bHome').hidden = !(S.settings.island && S.settings.islandPos);
     $$('.sw[data-k]').forEach(b => b.setAttribute('aria-checked', !!S.settings[b.dataset.k]));
     $$('.tile[data-k]').forEach(b => b.setAttribute('aria-pressed', !!S.settings[b.dataset.k]));
     const st = LY_STYLES.find(x => x[0] === (S.settings.lyricsStyle || 'lines')) || LY_STYLES[0]; $('#stName').textContent = st[1];
