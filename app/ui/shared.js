@@ -77,6 +77,8 @@ function palette(img) {
   const dk = { r: c1.r * .12 + 5, g: c1.g * .12 + 5, b: c1.b * .12 + 7 };
   const hl = readable(c1, .64, .84, .8), hl2 = readable(c2, .62, .86, .7);
   const lum = (.299 * c1.r + .587 * c1.g + .114 * c1.b) / 255;
+  // neredeyse siyah kapakta düğme ve anahtarlar zeminde kaybolmasın: vurgu rengi açık gri olur
+  if (lum < .2) return { c1: '#e6e6e6', c2: css(c2), c3: css(c3), dk: css(dk), hl: css(hl), hl2: css(hl2), on: '#111' };
   return { c1: css(c1), c2: css(c2), c3: css(c3), dk: css(dk), hl: css(hl), hl2: css(hl2), on: lum > .6 ? '#111' : '#fff' };
 }
 // kökteki renk değişkeni yalnızca gerçekten değişince yazılır (her yazım tüm sayfanın stilini yeniden hesaplatır)

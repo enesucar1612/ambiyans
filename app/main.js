@@ -153,26 +153,44 @@ function makeMain() {
   mainW.on('closed', () => { mainW = null; if (!app.isQuitting) hintTray(); });
 }
 
-/* Kapalı bar (IM) pencerenin hep aynı noktasında (IO) durur; açılan panel (IP) onun çevresinde yer bulur:
-   ekran kenarına yakınsa içeri kayar, alta yakınsa yukarı doğru açılır. Pencere saydamdır ve ekrandan taşabilir. */
-const IM = { w: 210, h: 36 }, IP = { w: 540, h: 196 }, IO = { x: 330, y: 160 }, IWIN = { width: 870, height: 356 };
-let islandAt = null, islandGeo = null, islandDrag = null, islandWait = false;
+/* Kapalı barın sol üst köşesi pencerenin hep aynı noktasında (IO) durur; açılan panel (IP) onun çevresinde yer bulur:
+   üstte aşağı, altta yukarı, solda sağa, sağda sola doğru açılır. Yan kenarlarda bar dikey bir sekmeye (IV) dönüşür.
+   Pencere saydamdır ve ekrandan taşabilir. */
+const IH = { w: 210, h: 36 }, IV = { w: 36, h: 170 }, IP = { w: 540, h: 196 }, IO = { x: 504, y: 160 }, IWIN = { width: 1044, height: 356 };
+let islandAt = null, islandGeo = null, islandDrag = null, islandWait = false, islandHold = false;
+const isSide = d => d === 'left' || d === 'right';
 const clampN = (v, a, b) => Math.max(a, Math.min(b, v));
-// istenen yeri ekrana sığdırır; üst ortaya ve kenarlara yaklaşınca oturur (snap)
-function islandFit(p, snap) {
-  const d = p ? screen.getDisplayNearestPoint({ x: Math.round(p.x + IM.w / 2), y: Math.round(p.y + IM.h / 2) }) : screen.getPrimaryDisplay();
-  const L = d.bounds.x, Rr = L + d.bounds.width, T = IS_MAC ? d.workArea.y : d.bounds.y, B = d.workArea.y + d.workArea.height;
-  const mid = Math.round(L + (d.bounds.width - IM.w) / 2);
-  let x = p ? clampN(Math.round(p.x), L, Rr - IM.w) : mid, y = p ? clampN(Math.round(p.y), T, B - IM.h) : T;
-  if (snap) {
-    if (y - T < 16) y = T; else if (B - IM.h - y < 16) y = B - IM.h;
-    if (Math.abs(x - mid) < 22) x = mid; else if (x - L < 16) x = L; else if (Rr - IM.w - x < 16) x = Rr - IM.w;
-  }
-  const px = clampN(x - IO.x / 2, L, Rr - IP.w), up = y + IP.h > B;
-  return { x, y, ox: x - px, oy: up ? IP.h - IM.h : 0, dock: y === T ? 'top' : y === B - IM.h ? 'bottom' : 'free', home: y === T && x === mid };
+function islandArea(pt) {
+  const d = pt ? screen.getDisplayNearestPoint({ x: Math.round(pt.x), y: Math.round(pt.y) }) : screen.getPrimaryDisplay();
+  const L = d.bounds.x, T = IS_MAC ? d.workArea.y : d.bounds.y;
+  return { id: d.id, L, R: L + d.bounds.width, T, B: d.workArea.y + d.workArea.height };
+}
+// verilen yer ve kenara göre barın ve panelin tam konumu (ekrana sığdırılmış)
+function islandLay(a, x, y, dock) {
+  const m = isSide(dock) ? IV : IH, mid = Math.round((a.L + a.R - IH.w) / 2);
+  x = dock === 'left' ? a.L : dock === 'right' ? a.R - m.w : clampN(Math.round(x), a.L, a.R - m.w);
+  y = dock === 'top' ? a.T : dock === 'bottom' ? a.B - m.h : clampN(Math.round(y), a.T, a.B - m.h);
+  const px = clampN(isSide(dock) ? x : x - (IP.w - m.w) / 2, a.L, a.R - IP.w);
+  const py = isSide(dock) ? clampN(y - (IP.h - m.h) / 2, a.T, a.B - IP.h) : y + IP.h > a.B ? y + m.h - IP.h : y;
+  return { x, y, w: m.w, h: m.h, ox: x - px, oy: y - py, dock, home: dock === 'top' && x === mid && a.id === screen.getPrimaryDisplay().id };
+}
+// kayıtlı yer (yoksa ana ekranın üst ortası)
+function islandFit(p) {
+  if (!p) { const a = islandArea(); return islandLay(a, (a.L + a.R - IH.w) / 2, a.T, 'top'); }
+  return islandLay(islandArea({ x: p.x + 18, y: p.y + 18 }), p.x, p.y, p.dock || 'free');
+}
+// sürüklerken: imlecin olduğu yere göre kenar seçilir. Yapışılan kenardan ayrılmak için biraz daha uzaklaşmak gerekir (titremesin)
+function islandAtCursor(c) {
+  const a = islandArea(c), cur = islandGeo && islandGeo.dock, near = (d, v, n) => v < (cur === d ? n + 18 : n);
+  const mid = (a.L + a.R) / 2, x = Math.abs(c.x - mid) < 26 ? (a.L + a.R - IH.w) / 2 : c.x - IH.w / 2;
+  if (near('top', c.y - a.T, 26)) return islandLay(a, x, 0, 'top');
+  if (near('left', c.x - a.L, 40)) return islandLay(a, 0, c.y - IV.h / 2, 'left');
+  if (near('right', a.R - 1 - c.x, 40)) return islandLay(a, 0, c.y - IV.h / 2, 'right');
+  if (near('bottom', a.B - c.y, 30)) return islandLay(a, x, 0, 'bottom');
+  return islandLay(a, x, c.y - IH.h / 2, 'free');
 }
 function islandPut(g) {
-  islandAt = { x: g.x, y: g.y };
+  islandAt = { x: g.x, y: g.y, w: g.w, h: g.h, home: g.home };
   // boyut her seferinde birlikte verilir: farklı ölçekli ekranlar arasında pencere kendiliğinden büyümesin
   if (alive(islandW)) islandW.setBounds({ x: g.x - IO.x, y: g.y - IO.y, ...IWIN });
   const n = { ox: g.ox, oy: g.oy, dock: g.dock };
@@ -180,7 +198,7 @@ function islandPut(g) {
 }
 function makeIsland() {
   if (alive(islandW)) return;
-  const g = islandFit(settings.islandPos); islandGeo = null; islandDrag = null; islandWait = false;
+  const g = islandFit(settings.islandPos); islandGeo = null; islandDrag = null; islandWait = islandHold = false;
   islandW = mk('island.html', {
     ...IWIN, x: g.x - IO.x, y: g.y - IO.y, enableLargerThanScreen: true,
     frame: false, transparent: true, resizable: false, movable: false, skipTaskbar: true,
@@ -196,15 +214,14 @@ function makeIsland() {
 function dragIsland(on) {
   if (on) {
     if (islandDrag || !alive(islandW)) return;
-    clearTimeout(islandOff);
+    clearTimeout(islandOff); islandHold = false;
     islandDrag = setInterval(() => {
       if (!alive(islandW)) { clearInterval(islandDrag); islandDrag = null; return; }
-      const c = screen.getCursorScreenPoint(); islandPut(islandFit({ x: c.x - IM.w / 2, y: c.y - IM.h / 2 }, true));
+      islandPut(islandAtCursor(screen.getCursorScreenPoint()));
     }, 10);
   } else if (islandDrag) {
     clearInterval(islandDrag); islandDrag = null;
-    const g = islandFit(islandAt); islandPut(g);
-    settings.islandPos = g.home && screen.getDisplayMatching({ ...islandAt, width: IM.w, height: IM.h }).id === screen.getPrimaryDisplay().id ? null : { ...islandAt };
+    settings.islandPos = islandAt.home ? null : { x: islandAt.x, y: islandAt.y, dock: islandGeo.dock };
     saveSettings(); bc('settings', settings);
     // bırakır bırakmaz yeniden açılmasın: imleç bir kez dışarı çıkana kadar kapalı kalır ve tıklamalar arkaya geçer
     islandHover = false; islandWait = true; islandW.setIgnoreMouseEvents(true);
@@ -220,8 +237,9 @@ function startIslandWatch() {
     if (!alive(islandW)) return;
     const c = screen.getCursorScreenPoint(), m = islandAt, g = islandGeo;
     if (!islandDrag) {
-      const r = islandHover ? { x: m.x - g.ox, y: m.y - g.oy, ...IP } : { ...m, ...IM };
-      const inside = islandW.isVisible() && c.x >= r.x - 2 && c.x <= r.x + r.w + 2 && c.y >= r.y && c.y <= r.y + r.h + 4;
+      // açıkken biraz pay bırakılır: imleç kenardan azıcık kayınca hemen kapanmasın
+      const r = islandHover ? { x: m.x - g.ox, y: m.y - g.oy, ...IP } : m, k = islandHover ? 10 : 1;
+      const inside = islandW.isVisible() && ((islandHold && islandHover) || (c.x >= r.x - k && c.x <= r.x + r.w + k && c.y >= r.y - k && c.y <= r.y + r.h + k));
       if (!inside) islandWait = false;
       // üzerinden geçip giden imleç barı açmasın: kısa bir an durması beklenir
       if (inside && !islandHover && !islandWait) { if (!islandIn) islandIn = Date.now(); } else islandIn = 0;
@@ -233,7 +251,7 @@ function startIslandWatch() {
         clearTimeout(islandOff); islandOff = setTimeout(() => { if (alive(islandW) && !islandHover && !islandDrag) islandW.setIgnoreMouseEvents(true); }, 120);
       }
     }
-    const near = islandHover || islandDrag || (Math.abs(c.y - m.y) < 260 && Math.abs(c.x - (m.x + IM.w / 2)) < 420);
+    const near = islandHover || islandDrag || (Math.abs(c.y - m.y) < 320 && Math.abs(c.x - (m.x + m.w / 2)) < 420);
     islandPoll = setTimeout(tick, near ? 40 : 250);
   };
   tick();
@@ -1195,6 +1213,7 @@ ipcMain.on('cmd', (e, c, a) => {
     case 'show': showMain(); break;
     case 'exit': app.quit(); break;
     case 'islandDrag': dragIsland(!!a); break;
+    case 'islandHold': islandHold = !!a; break;     // panelde bir çubuk sürüklenirken imleç dışarı taşsa da kapanmasın
     case 'islandHome': dragIsland(false); settings.islandPos = null; saveSettings(); bc('settings', settings); if (alive(islandW)) islandPut(islandFit(null)); break;
     case 'islandMouse': break; // eski sürüm uyumu: artık ana süreç izliyor
     case 'widgetBounds':

@@ -6,14 +6,15 @@
 <link rel="stylesheet" href="base.css">
 <style>
 html, body { background: transparent !important; }
-/* kapalı bar pencerede hep (330, 160) noktasındadır (main.js IO ile aynı); --ox / --oy: barın açık paneldeki yeri */
-.isl { --ox: 165px; --oy: 0px; --r: 0 0 20px 20px; --rb: 0 0 34px 34px; position: absolute; left: calc(330px - var(--ox)); top: calc(160px - var(--oy)); width: 540px; height: 196px; cursor: default; isolation: isolate;
+/* kapalı bar pencerede hep (504, 160) noktasındadır (main.js IO ile aynı); --ox / --oy: barın açık paneldeki yeri, --mw / --mh: kapalı boyu */
+.isl { --mw: 210px; --mh: 36px; --ox: 165px; --oy: 0px; --r: 0 0 20px 20px; --rb: 0 0 34px 34px; position: absolute; left: calc(504px - var(--ox)); top: calc(160px - var(--oy)); width: 540px; height: 196px; cursor: default; isolation: isolate;
   /* boyut değiştirmek yerine görünen alan kırpılarak açılır: sayfa her karede yeniden düzenlenmez, akıcı olur */
-  clip-path: inset(var(--oy) calc(330px - var(--ox)) calc(160px - var(--oy)) var(--ox) round var(--r));
+  clip-path: inset(var(--oy) calc(540px - var(--mw) - var(--ox)) calc(196px - var(--mh) - var(--oy)) var(--ox) round var(--r));
   transition: clip-path .46s cubic-bezier(.3, 1.22, .42, 1); will-change: clip-path;
   background: color-mix(in srgb, var(--dk) 60%, #000); }
 .isl.open { clip-path: inset(0 0 0 0 round var(--rb)); transition-duration: .5s; }
 .isl.free { --r: 18px; --rb: 30px; } .isl.bottom { --r: 20px 20px 0 0; --rb: 34px 34px 0 0; }
+.isl:is(.left, .right) { --mw: 36px; --mh: 170px; } .isl.left { --r: 0 18px 18px 0; --rb: 0 30px 30px 0; } .isl.right { --r: 18px 0 0 18px; --rb: 30px 0 0 30px; }
 .isl.moved, .isl.drag { transition: none; } .isl.open { cursor: grab; } .isl button, .isl .bar { cursor: pointer; }
 /* sürüklerken: cam çerçeve parlar */
 .mini::after { content: ''; position: absolute; inset: 0; border-radius: var(--r); box-shadow: inset 0 0 0 1px rgb(255 255 255 / .14); transition: box-shadow .2s; } .drag .mini::after { box-shadow: inset 0 0 0 2px var(--hl); }
@@ -27,7 +28,12 @@ html, body { background: transparent !important; }
   box-shadow: inset 0 -1px 0 rgb(255 255 255 / .14); transition: background .5s; }
 .isl.open::after { background: radial-gradient(120% 120% at 20% 0%, rgb(255 255 255 / .12), transparent 55%), linear-gradient(rgb(0 0 0 / .14), rgb(0 0 0 / .42)); }
 /* kapalı hal */
-.mini { position: absolute; left: var(--ox); top: var(--oy); width: 210px; height: 36px; display: flex; align-items: center; gap: 8px; padding: 0 14px 0 9px; transition: opacity .18s; }
+.mini { position: absolute; left: var(--ox); top: var(--oy); width: var(--mw); height: var(--mh); display: flex; align-items: center; gap: 8px; padding: 0 14px 0 9px; transition: opacity .18s; }
+/* yan kenarda dikey sekme: üstte kapak, ortada dik yazı, altta ekolayzer */
+.isl:is(.left, .right) .mini { flex-direction: column; padding: 7px 0 11px; gap: 9px; }
+.isl:is(.left, .right) .mini .t { writing-mode: vertical-rl; min-height: 0; max-width: none; align-self: center; line-height: 1.2; } .isl.left .mini .t { rotate: 180deg; }
+.isl:is(.left, .right) .mini .eq { height: 13px; }
+.isl.pop .mini { animation: pop .2s ease-out; } @keyframes pop { from { opacity: 0; } }
 .open .mini { opacity: 0; pointer-events: none; }
 .mini .cover { width: 24px; height: 24px; border-radius: 7px; flex: none; }
 .mini .t { flex: 1; font-size: 12.5px; font-weight: 600; opacity: .95; text-shadow: 0 1px 6px rgb(0 0 0 / .5); }
@@ -39,18 +45,22 @@ html, body { background: transparent !important; }
 .eq i:nth-child(4) { animation-delay: -.15s !important; animation-duration: .8s !important; }
 @keyframes eq { 0% { transform: scaleY(.25); } 100% { transform: scaleY(1); } }
 /* açık hal */
-.big { position: absolute; left: 0; top: 0; width: 540px; height: 196px; padding: 18px 22px 16px; display: grid; grid-template-columns: 112px minmax(0, 1fr); gap: 18px; opacity: 0; transform: scale(.96); transform-origin: calc(var(--ox) + 105px) calc(var(--oy) + 18px); transition: opacity .2s, transform .35s cubic-bezier(.2, .9, .3, 1); pointer-events: none; will-change: opacity, transform; }
+.big { position: absolute; left: 0; top: 0; width: 540px; height: 196px; padding: 18px 22px 16px; display: grid; grid-template-columns: 112px minmax(0, 1fr); gap: 18px; opacity: 0; transform: scale(.96); transform-origin: calc(var(--ox) + var(--mw) / 2) calc(var(--oy) + var(--mh) / 2); transition: opacity .2s, transform .35s cubic-bezier(.2, .9, .3, 1); pointer-events: none; will-change: opacity, transform; }
 .open .big { opacity: 1; transform: none; pointer-events: auto; transition-delay: .08s; }
 .info .t, .info .a { text-shadow: 0 1px 8px rgb(0 0 0 / .45); }
 .big .cover { width: 112px; height: 112px; border-radius: 18px; box-shadow: 0 12px 30px -8px rgb(0 0 0 / .7); }
-.info { display: flex; flex-direction: column; justify-content: center; gap: 1px; }
+.info { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-content: center; column-gap: 10px; row-gap: 1px; } .info > * { grid-column: 1; } .info .line { grid-column: 1 / -1; }
+.info .xs { grid-column: 2; grid-row: 1 / 3; display: flex; align-self: start; margin: -4px -8px 0 0; }
+/* sağ kenarda düzen aynalanır: kapak yine ekranın kenarında kalır */
+.right .big { grid-template-columns: minmax(0, 1fr) 112px; } .right .big > .cover { grid-column: 2; grid-row: 1; } .right .info { grid-column: 1; grid-row: 1; } .right .foot { flex-direction: row-reverse; }
+.right .big { padding: 18px 22px 16px; }
 .info .t { font-size: 18px; }
 .info .a { font-size: 14px; }
 .line { font-family: var(--lyf); font-synthesis: var(--lysyn); font-size-adjust: var(--lyadj, none); font-size: 13px; font-weight: 600; color: var(--hl); margin-top: 6px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-height: 19px; transition: opacity .2s, transform .2s; text-shadow: 0 1px 8px rgb(0 0 0 / .5); }
 .line.swap { opacity: 0; transform: translateY(4px); }
 .foot { grid-column: 1 / -1; display: flex; align-items: center; gap: 14px; margin-top: -6px; }
 .foot .bar { flex: 1; }
-.foot .tm { width: 84px; flex: none; }
+.foot .tm { width: 74px; flex: none; } .foot .vol { width: 118px; flex: none; margin-right: -4px; }
 .foot .ctr { gap: 2px; }
 .foot .ctr button { width: 36px; height: 36px; }
 .foot .ctr .pp { width: 40px; height: 40px; }
@@ -65,21 +75,24 @@ html, body { background: transparent !important; }
   <div class="mini"><div class="cover"></div><div class="t" data-f="t"></div><div class="eq"><i></i><i></i><i></i><i></i></div></div>
   <div class="big">
     <div class="cover"></div>
-    <div class="info"><div class="t" data-f="t"></div><div class="a" data-f="a"></div><div class="line" id="line"></div></div>
+    <div class="info"><div class="t" data-f="t"></div><div class="a" data-f="a"></div><div class="line" id="line"></div>
+      <div class="xs">
+        <button class="xb" data-act="icons" aria-label="Masaüstü simgelerini gizle/göster"></button>
+        <button class="xb" data-act="full" title="Tam ekran" aria-label="Tam ekran"></button>
+        <button class="xb" id="bApp" title="Ambiyans penceresini aç" aria-label="Ambiyans penceresini aç"></button>
+      </div></div>
     <div class="foot">
       <div class="ctr" data-auto></div>
       <div class="bar" data-seek><b><i></i></b></div>
       <div class="tm"><span data-f="cur">0:00</span><span data-f="dur">0:00</span></div>
-      <button class="xb" data-act="icons" aria-label="Masaüstü simgelerini gizle/göster"></button>
-      <button class="xb" data-act="full" aria-label="Tam ekran"></button>
-      <button class="xb" id="bApp" aria-label="Uygulamayı aç"></button>
+      <div data-vol></div>
     </div>
   </div>
 </div>
 <script src="shared.js"></script>
 <script>
 {
-  bindCommon();
+  bindCommon(); volWheel($('#isl'));
   $('[data-act=full].xb').innerHTML = ICON.full; $('#bApp').innerHTML = ICON.wall;
   $('#bApp').onclick = () => A.cmd('show');
   const isl = $('#isl'); let to, tc;
@@ -87,23 +100,28 @@ html, body { background: transparent !important; }
   A.on('islandEnter', () => { clearTimeout(tc); clearTimeout(to); to = setTimeout(() => isl.classList.add('open'), 40); });
   A.on('islandLeave', () => { clearTimeout(to); isl.classList.remove('open'); });
   // barın yeri ana süreçten gelir: bar ekrandaki yerinde kalır, panelin açılacağı yön değişir
+  let dock = 'top';
   const geo = g => {
     isl.classList.add('moved'); isl.style.setProperty('--ox', g.ox + 'px'); isl.style.setProperty('--oy', g.oy + 'px');
-    isl.classList.toggle('free', g.dock === 'free'); isl.classList.toggle('bottom', g.dock === 'bottom');
-    void isl.offsetWidth; isl.classList.remove('moved');
+    const was = ['left', 'right'].includes(dock), side = ['left', 'right'].includes(g.dock); dock = g.dock;
+    ['free', 'bottom', 'left', 'right'].forEach(k => isl.classList.toggle(k, g.dock === k));
+    isl.classList.remove('pop'); void isl.offsetWidth; isl.classList.remove('moved'); if (was !== side) isl.classList.add('pop');
   };
   const q = new URLSearchParams(location.search); if (q.get('dock')) geo({ ox: +q.get('ox'), oy: +q.get('oy'), dock: q.get('dock') });
   A.on('islandGeo', geo);
   // düğme ve çubuk dışında bir yerden tutup sürükleyince bar kapanır ve imleçle birlikte gelir
   let dn = null;
   const drop = () => { if (!dn) return; const m = dn.moved; dn = null; if (m) { isl.classList.remove('drag'); A.cmd('islandDrag', 0); } };
-  isl.addEventListener('pointerdown', e => { if (e.button !== 0 || e.target.closest('button, .bar')) return; dn = { id: e.pointerId, x: e.screenX, y: e.screenY, moved: false }; isl.setPointerCapture(e.pointerId); });
+  isl.addEventListener('pointerdown', e => { if (e.button !== 0 || e.target.closest('button, .bar, .vs')) return; dn = { id: e.pointerId, x: e.screenX, y: e.screenY, moved: false }; isl.setPointerCapture(e.pointerId); });
   isl.addEventListener('pointermove', e => {
     if (!dn) return; if (!(e.buttons & 1)) return drop();
     if (dn.moved || Math.hypot(e.screenX - dn.x, e.screenY - dn.y) < 6) return;
     dn.moved = true; clearTimeout(to); isl.classList.add('drag'); isl.classList.remove('open'); A.cmd('islandDrag', 1);
   });
   isl.addEventListener('pointerup', drop); isl.addEventListener('pointercancel', drop); isl.addEventListener('lostpointercapture', drop);
+  // ses ya da ilerleme çubuğu tutulurken panel açık kalır
+  isl.addEventListener('pointerdown', e => { if (e.target.closest('.bar, .vs')) A.cmd('islandHold', 1); }, true);
+  for (const k of ['pointerup', 'pointercancel']) addEventListener(k, () => A.cmd('islandHold', 0));
   const line = $('#line'); let last = '';
   setInterval(() => { if (document.hidden || S.frozen || !isl.classList.contains('open')) return; const l = S.lyrics && S.lyrics.length ? currentLine(now()) : ''; if (l !== last) { last = l; line.classList.add('swap'); setTimeout(() => { line.textContent = l; line.classList.remove('swap'); }, 160); } }, 150);
 }
