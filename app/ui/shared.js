@@ -90,7 +90,7 @@ function palette(img) {
 /* ---------- logo: beyaz plak, etiketi ve yansıması şarkının renginde ----------
    Aynı çizim uygulama içindeki işarette, görev çubuğunda ve saatin yanındaki simgede kullanılır.
    Küçük boylarda ince çizgiler çamurlaşmasın diye sadeleşir: etiket büyür, oluk sayısı azalır. */
-const LOGO_BRAND = ['#ff4fb8', '#6f5bff'];
+const LOGO_BRAND = ['#8a5cff', '#7443f5'];     // sabit simge (masaüstü, kurulum) ve müzik yokken: tek renk mor
 function drawLogo(n, [a, b] = LOGO_BRAND) {
   const c = document.createElement('canvas'); c.width = c.height = n; const x = c.getContext('2d');
   const m = n / 2, tiny = n <= 24, small = n <= 64, R = n * (tiny ? .49 : .475), T = Math.PI * 2;

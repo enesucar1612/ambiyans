@@ -132,6 +132,21 @@ function askLogo(wc, key) {
     try { const r = await wc.executeJavaScript(`logoSet(${JSON.stringify(sizes)})`); if (key === logoKey) { logoImgs = r; applyLogo(); } } catch (e) { logoKey = ''; }
   }, 250);
 }
+// masaüstü ve başlat menüsü kısayolu: simgesi eski ya da boşsa plak simgesiyle değiştirilir (yalnızca bu uygulamayı açan kısayol)
+function fixShortcuts() {
+  if (!IS_WIN) return;
+  const ico = path.join(__dirname, 'icon.ico'), low = p => path.normalize(p || '').toLowerCase();
+  const dirs = [app.getPath('desktop'), path.join(app.getPath('appData'), 'Microsoft', 'Windows', 'Start Menu', 'Programs')];
+  for (const d of dirs) {
+    const f = path.join(d, 'Ambiyans.lnk');
+    try {
+      if (!fs.existsSync(f) || !fs.existsSync(ico)) continue;
+      const l = shell.readShortcutLink(f);
+      if (low(l.target) !== low(process.execPath) || low(l.icon) === low(ico)) continue;
+      log('kısayol simgesi ' + (shell.writeShortcutLink(f, 'update', { ...l, icon: ico, iconIndex: 0 }) ? 'yenilendi' : 'değiştirilemedi') + ': ' + f);
+    } catch (e) { log('kısayol ' + e.message); }
+  }
+}
 function makeTray() {
   if (tray) return;
   const img = nativeImage.createFromPath(path.join(__dirname, 'icon.png')).resize({ width: IS_MAC ? 18 : 16, height: IS_MAC ? 18 : 16 });
@@ -1317,6 +1332,7 @@ app.whenReady().then(() => {
   loadRecords();
   computeLite();
   makeTray();
+  setTimeout(fixShortcuts, 3000);
   setTimeout(rememberOrigWall, 1500);
   makeMain();
   if (settings.island) makeIsland();
