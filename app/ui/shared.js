@@ -66,7 +66,7 @@ function palette(img) {
   const hsl = (r, g, b) => { r /= 255; g /= 255; b /= 255; const mx = Math.max(r, g, b), mn = Math.min(r, g, b), l = (mx + mn) / 2, dd = mx - mn; return { s: dd ? dd / (1 - Math.abs(2 * l - 1)) : 0, l }; };
   const arr = [...m.values()].map(e => {
     const o = { r: e.r / e.n, g: e.g / e.n, b: e.b / e.n }; const h = hsl(o.r, o.g, o.b);
-    o.sc = e.n * (.12 + h.s) * (h.l > .14 && h.l < .9 ? 1 : .2); o.l = h.l; return o;
+    o.sc = e.n * (.12 + h.s) * (h.l > .14 && h.l < .9 ? 1 : .2); o.l = h.l; o.s = h.s; return o;
   }).sort((a, b) => b.sc - a.sc);
   const dist = (a, b) => Math.hypot(a.r - b.r, a.g - b.g, a.b - b.b);
   const css = o => `rgb(${o.r | 0},${o.g | 0},${o.b | 0})`;
@@ -76,10 +76,69 @@ function palette(img) {
   const c3 = arr.find(o => dist(o, c1) > 70 && dist(o, c2) > 70) || c2;
   const dk = { r: c1.r * .12 + 5, g: c1.g * .12 + 5, b: c1.b * .12 + 7 };
   const hl = readable(c1, .64, .84, .8), hl2 = readable(c2, .62, .86, .7);
+  // logo etiketi: kapağın en belirgin canlı rengi (beyaz plakta okunacak koyulukta); renksiz kapakta koyu gri
+  const viv = arr.filter(o => o.s > .3 && o.l > .13 && o.l < .9).sort((a, b) => b.sc * b.s - a.sc * a.s), v1 = viv[0], tot = 48 * 48;
+  const l1 = v1 && v1.sc > tot * .0015 ? readable(v1, .46, .58, .95) : { r: 74, g: 74, b: 82 };
+  const v2 = v1 && viv.find(o => dist(readable(o, .5, .5, .95), readable(v1, .5, .5, .95)) > 70 && o.sc > v1.sc * .06);
+  const l2 = v2 ? readable(v2, .4, .6, .95) : readable(l1, .28, .34, .95), logo = [css(l1), css(l2)];
   const lum = (.299 * c1.r + .587 * c1.g + .114 * c1.b) / 255;
   // neredeyse siyah kapakta düğme ve anahtarlar zeminde kaybolmasın: vurgu rengi açık gri olur
-  if (lum < .2) return { c1: '#e6e6e6', c2: css(c2), c3: css(c3), dk: css(dk), hl: css(hl), hl2: css(hl2), on: '#111' };
-  return { c1: css(c1), c2: css(c2), c3: css(c3), dk: css(dk), hl: css(hl), hl2: css(hl2), on: lum > .6 ? '#111' : '#fff' };
+  if (lum < .2) return { c1: '#e6e6e6', c2: css(c2), c3: css(c3), dk: css(dk), hl: css(hl), hl2: css(hl2), on: '#111', logo };
+  return { c1: css(c1), c2: css(c2), c3: css(c3), dk: css(dk), hl: css(hl), hl2: css(hl2), on: lum > .6 ? '#111' : '#fff', logo };
+}
+
+/* ---------- logo: beyaz plak, etiketi ve yansıması şarkının renginde ----------
+   Aynı çizim uygulama içindeki işarette, görev çubuğunda ve saatin yanındaki simgede kullanılır.
+   Küçük boylarda ince çizgiler çamurlaşmasın diye sadeleşir: etiket büyür, oluk sayısı azalır. */
+const LOGO_BRAND = ['#ff4fb8', '#6f5bff'];
+function drawLogo(n, [a, b] = LOGO_BRAND) {
+  const c = document.createElement('canvas'); c.width = c.height = n; const x = c.getContext('2d');
+  const m = n / 2, tiny = n <= 24, small = n <= 64, R = n * (tiny ? .49 : .475), T = Math.PI * 2;
+  const disc = r => { x.beginPath(); x.arc(m, m, r, 0, T); };
+  const mix = (col, p) => `color-mix(in srgb, ${col} ${Math.max(p, .4)}%, transparent)`;   // tam 0 siyaha döner, geçişte gri leke bırakır
+  if (!small) { x.save(); x.shadowColor = 'rgb(0 0 0 / .35)'; x.shadowBlur = n * .03; x.shadowOffsetY = n * .008; disc(R); x.fillStyle = '#fff'; x.fill(); x.restore(); }
+  // gövde: sedefli beyaz
+  let g = x.createRadialGradient(m - R * .25, m - R * .35, R * .1, m, m, R); g.addColorStop(0, '#fff'); g.addColorStop(.7, '#f6f6fa'); g.addColorStop(1, '#dddde6');
+  disc(R); x.fillStyle = g; x.fill();
+  x.save(); disc(R); x.clip();
+  // ışık: karşılıklı iki parlak dilim, şarkının iki rengiyle hafifçe boyanır
+  const S1 = small ? 58 : 40, S2 = small ? 50 : 34;
+  g = x.createConicGradient(-Math.PI * .92, m, m);
+  [[0, 0, a], [.09, S1, a], [.17, S2, b], [.26, 0, b], [.5, 0, b], [.59, S1, b], [.67, S2, a], [.76, 0, a], [1, 0, a]].forEach(([p, v, k]) => g.addColorStop(p, mix(k, v)));
+  x.fillStyle = g; x.fillRect(0, 0, n, n);
+  g = x.createConicGradient(-Math.PI * .92, m, m);
+  [[0, 0], [.1, 0], [.13, .6], [.16, 0], [.6, 0], [.63, .6], [.66, 0], [1, 0]].forEach(([p, v]) => g.addColorStop(p, `rgb(255 255 255 / ${v})`));
+  x.fillStyle = g; x.fillRect(0, 0, n, n);
+  // oluklar
+  const L = R * (tiny ? .5 : small ? .45 : .4), k = tiny ? 1 : small ? 3 : n < 200 ? 9 : 23;
+  for (let i = 1; i <= k; i++) {
+    const r = L + (R * .95 - L) * (i / (k + 1)), gap = !small && k > 9 && (i === 8 || i === 16);
+    disc(r); x.lineWidth = Math.max(small ? .8 : .7, n * (gap ? .011 : .003)); x.strokeStyle = gap ? 'rgb(255 255 255 / .75)' : `rgb(40 40 70 / ${small ? .16 : .2})`; x.stroke();
+  }
+  x.restore();
+  // kenar: açık zeminde de ayrılsın
+  disc(R - n * .004); x.lineWidth = Math.max(1, n * .008); x.strokeStyle = 'rgb(30 30 55 / .28)'; x.stroke();
+  if (!small) { disc(R * .965); x.lineWidth = n * .006; x.strokeStyle = 'rgb(255 255 255 / .9)'; x.stroke(); }
+  // etiket
+  g = x.createLinearGradient(m - L * .7, m - L, m + L * .7, m + L); g.addColorStop(0, a); g.addColorStop(1, b);
+  if (!small) { x.save(); x.shadowColor = mix(b, 55); x.shadowBlur = n * .035; disc(L); x.fillStyle = b; x.fill(); x.restore(); }
+  disc(L); x.fillStyle = g; x.fill();
+  if (!small) {
+    x.save(); disc(L); x.clip(); g = x.createRadialGradient(m - L * .4, m - L * .75, 0, m - L * .4, m - L * .75, L * 1.5); g.addColorStop(0, 'rgb(255 255 255 / .5)'); g.addColorStop(1, 'rgb(255 255 255 / 0)'); x.fillStyle = g; x.fillRect(0, 0, n, n); x.restore();
+    disc(L * .8); x.lineWidth = n * .004; x.strokeStyle = 'rgb(255 255 255 / .55)'; x.stroke();
+  }
+  disc(tiny ? Math.max(1.3, L * .3) : L * .2); x.fillStyle = '#fff'; x.fill();
+  if (!small) { disc(L * .2); x.lineWidth = n * .004; x.strokeStyle = 'rgb(0 0 0 / .25)'; x.stroke(); }
+  return c.toDataURL('image/png');
+}
+const logoCols = () => (hasMedia() && S.pal && S.pal.logo) || LOGO_BRAND;
+// ana süreç ister: görev çubuğu ve saat yanı için gereken boylar
+const logoSet = sizes => Object.fromEntries(sizes.map(n => [n, drawLogo(n, logoCols())]));
+let logoKey = '';
+function syncLogo() {
+  const k = logoCols().join(); if (k === logoKey) return; logoKey = k;
+  $$('[data-logo]').forEach(e => e.style.backgroundImage = `url("${drawLogo(Math.round(e.clientWidth * Math.max(2, devicePixelRatio)) || 48, logoCols())}")`);
+  A.cmd('logo', k);
 }
 // kökteki renk değişkeni yalnızca gerçekten değişince yazılır (her yazım tüm sayfanın stilini yeniden hesaplatır)
 const rootVars = {};
@@ -89,7 +148,7 @@ function applyColors() {
   const p = (!idle && S.pal) ? S.pal : NEUTRAL;
   for (const k of ['c1', 'c2', 'c3', 'dk', 'hl', 'hl2']) setVar('--' + k, p[k]);
   setVar('--on', p.on);
-  R.classList.toggle('idle', idle);
+  R.classList.toggle('idle', idle); syncLogo();
   R.classList.toggle('playing', isPlaying());
   R.classList.toggle('paused', !idle && !isPlaying());
   R.classList.toggle('vivid', S.settings.bgMode === 'vivid');

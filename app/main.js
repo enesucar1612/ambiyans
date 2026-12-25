@@ -114,6 +114,24 @@ function showMain() {
 }
 /* simge tepsisi: ana pencere kapalıyken uygulama burada yaşar (Spotify gibi) */
 let tray = null, trayHinted = false;
+/* logo şarkının rengini alır: açık pencerelerden biri çizer, görev çubuğu ve saat yanındaki simgeye konur */
+let logoKey = '', logoT = null, logoImgs = null;
+const logoImage = base => {
+  const im = nativeImage.createEmpty();
+  for (const f of [1, 1.25, 1.5, 2]) im.addRepresentation({ scaleFactor: f, dataURL: logoImgs[Math.round(base * f)] });
+  return im;
+};
+function applyLogo() {
+  if (!logoImgs) return;
+  try { if (alive(mainW) && !IS_MAC) mainW.setIcon(logoImage(32)); if (tray) tray.setImage(logoImage(IS_MAC ? 18 : 16)); } catch (e) { log('logo ' + e.message); }
+}
+function askLogo(wc, key) {
+  if (key === logoKey) return; logoKey = key;
+  clearTimeout(logoT); logoT = setTimeout(async () => {
+    const t = IS_MAC ? 18 : 16, sizes = [...new Set([1, 1.25, 1.5, 2].flatMap(f => [Math.round(t * f), Math.round(32 * f)]))];
+    try { const r = await wc.executeJavaScript(`logoSet(${JSON.stringify(sizes)})`); if (key === logoKey) { logoImgs = r; applyLogo(); } } catch (e) { logoKey = ''; }
+  }, 250);
+}
 function makeTray() {
   if (tray) return;
   const img = nativeImage.createFromPath(path.join(__dirname, 'icon.png')).resize({ width: IS_MAC ? 18 : 16, height: IS_MAC ? 18 : 16 });
@@ -150,6 +168,7 @@ function makeMain() {
   function keep() { if (alive(mainW) && !mainW.isMinimized() && !mainW.isMaximized()) { settings.bounds = mainW.getBounds(); saveSettings(); } };
   mainW.on('moved', keep); mainW.on('resized', keep);
   mainW.on('close', () => { keep(); });
+  applyLogo();
   mainW.on('closed', () => { mainW = null; if (!app.isQuitting) hintTray(); });
 }
 
@@ -1213,6 +1232,7 @@ ipcMain.on('cmd', (e, c, a) => {
     case 'show': showMain(); break;
     case 'exit': app.quit(); break;
     case 'islandDrag': dragIsland(!!a); break;
+    case 'logo': askLogo(e.sender, String(a)); break;
     case 'islandHold': islandHold = !!a; break;     // panelde bir çubuk sürüklenirken imleç dışarı taşsa da kapanmasın
     case 'islandHome': dragIsland(false); settings.islandPos = null; saveSettings(); bc('settings', settings); if (alive(islandW)) islandPut(islandFit(null)); break;
     case 'islandMouse': break; // eski sürüm uyumu: artık ana süreç izliyor
