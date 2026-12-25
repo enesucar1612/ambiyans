@@ -17,6 +17,7 @@ Zip dosyasını ayıkla, içindeki kurulum dosyasını aç. Uygulama imzalı olm
 - **Kapaktan renk paleti:** Arayüz renkleri ve bulanık arka plan her şarkıda kapaktan hesaplanır.
 - **Widget:** Kare, yatay, dikey ve bar şekilleri. Görev çubuğunun üstünde durabilir.
 - **Taşınabilir bar:** Küçük bar ekranın istenen yerine sürüklenir. Yan kenarlarda dikey sekmeye dönüşür ve kenardan içeri doğru açılır.
+- **Renk değiştiren logo:** Görev çubuğundaki plak simgesi çalan şarkının renklerini alır.
 - **Ses kontrolü:** Yalnızca Spotify'ın sesini değiştirir, bilgisayarın genel sesi aynı kalır. Çubukla ya da fare tekerleğiyle ayarlanır.
 - **Canlı duvar kağıdı:** Kapak ve sözler masaüstü simgelerinin arkasında oynar.
 - **Hareketli kapak:** Apple Music'te hareketli kapağı olan albümlerde kapak videosu gösterilir.
