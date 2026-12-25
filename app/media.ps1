@@ -261,18 +261,19 @@ public class AmbVol {
   }
   // "düzey|sessiz" (ör. 0.5|0), bulunamazsa boş
   public static string Get(string app) {
-    try { Find(app); if (ses.Count == 0) return ""; float v; bool m; var s = (IVol)ses[0];
+    try { Find(app); if (ses.Count == 0) return ""; if (want) { want = false; Set(app, wantV, wantM); } float v; bool m; var s = (IVol)ses[0];
       if (s.GetMasterVolume(out v) != 0 || s.GetMute(out m) != 0) { looked = false; return ""; }
       return Math.Round(v, 3).ToString(System.Globalization.CultureInfo.InvariantCulture) + "|" + (m ? "1" : "0");
     } catch (Exception x) { looked = false; ses.Clear(); Info = x.GetType().Name + " " + x.Message; return ""; }
   }
-  // v < 0: yalnızca sessiz durumunu değiştir
+  // Spotify uzun süre durunca Windows ses oturumunu kapatır: o sırada seçilen düzey saklanır, oturum geri gelince uygulanır
+  static bool want = false, wantM = false; static float wantV = 0;
   public static void Set(string app, float v, bool mute) {
-    try { Find(app); Guid g = Guid.Empty; foreach (var o in ses) { var s = (IVol)o; if (v >= 0) s.SetMasterVolume(Math.Min(1f, v), ref g); s.SetMute(mute, ref g); } } catch { looked = false; }
+    try { Find(app); if (ses.Count == 0) { want = true; wantV = v; wantM = mute; return; } Guid g = Guid.Empty; foreach (var o in ses) { var s = (IVol)o; if (v >= 0) s.SetMasterVolume(Math.Min(1f, v), ref g); s.SetMute(mute, ref g); } } catch { looked = false; }
   }
 }
 "@
-$volDll = Join-Path $env:TEMP 'ambiyans_vol_v3.dll'
+$volDll = Join-Path $env:TEMP 'ambiyans_vol_v4.dll'
 $script:vol = $false; $script:volAt = -9999; $script:volInfo = ''; $script:lastVol = ''
 try { if (Test-Path $volDll) { Add-Type -Path $volDll } else { Add-Type -TypeDefinition $volSrc -OutputAssembly $volDll; Add-Type -Path $volDll }; $script:vol = [bool]('AmbVol' -as [type]) } catch { try { Add-Type -TypeDefinition $volSrc; $script:vol = $true } catch {} }
 if (-not $script:vol) { [Console]::Error.WriteLine('ses kontrolu kullanilamiyor') }
@@ -285,7 +286,8 @@ function VolOut([bool]$now) {
   $script:volAt = $t
   $v = [AmbVol]::Get((VolApp))
   if (-not $v -and [AmbVol]::Info -ne $script:volInfo) { $script:volInfo = [AmbVol]::Info; [Console]::Error.WriteLine('ses: ' + $script:volInfo) }
-  if ($v -eq $script:lastVol) { return }
+  # oturum kapandıysa çubuk son düzeyde kalır
+  if ($v -eq $script:lastVol -or (-not $v -and $script:lastVol)) { return }
   $script:lastVol = $v
   if ($v) { $a = $v.Split('|'); Out @{ t = 'vol'; v = [double]::Parse($a[0], [Globalization.CultureInfo]::InvariantCulture); m = ($a[1] -eq '1') } } else { Out @{ t = 'vol'; v = -1; m = $false } }
 }
