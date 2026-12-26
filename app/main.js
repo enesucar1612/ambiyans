@@ -184,9 +184,11 @@ function makeMain() {
     minWidth: 560, minHeight: 330, frame: false, throttle: true, backgroundColor: '#0b0b0b', title: 'Ambiyans', icon: path.join(__dirname, 'icon.png'),
   });
   mainW.once('ready-to-show', () => mainW.show());
-  function keep() { if (alive(mainW) && !mainW.isMinimized() && !mainW.isMaximized()) { settings.bounds = mainW.getBounds(); saveSettings(); } };
-  mainW.on('moved', keep); mainW.on('resized', keep);
-  mainW.on('close', () => { keep(); });
+  // ölçekli ekranda getBounds() 1-2 piksel büyük döner: boyut yalnızca kullanıcı değiştirince kaydedilir, yoksa pencere her açılışta büyürdü
+  let size = { width: b.width || 640, height: b.height || 360 };
+  function keep(resized) { if (!alive(mainW) || mainW.isMinimized() || mainW.isMaximized()) return; const n = mainW.getBounds(); if (resized) size = { width: n.width, height: n.height }; settings.bounds = { x: n.x, y: n.y, ...size }; saveSettings(); }
+  mainW.on('moved', () => keep(false)); mainW.on('resized', () => keep(true));
+  mainW.on('close', () => keep(false));
   applyLogo();
   mainW.on('closed', () => { mainW = null; if (!app.isQuitting) hintTray(); });
 }
