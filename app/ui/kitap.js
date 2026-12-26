@@ -1,4 +1,4 @@
-/* Kitaplık penceresi: kapak akışı, liste şarkıları, arama */
+/* Büyük pencere: sol menü, çalan şarkı, Kitaplık (kapak akışı, arama), hızlı ayar panelleri */
 {
   const HEART = '<svg viewBox="0 0 24 24"><path d="M12 20.8S3 15.600 3 9.100A4.900 4.900 0 0 1 12 6.500a4.900 4.900 0 0 1 9 2.600c0 6.500-9 11.700-9 11.700z"/></svg>';
   const PLAY = '<svg viewBox="0 0 24 24"><path d="M7.500 4.600v14.800L19.500 12z"/></svg>', QUEUE = '<svg viewBox="0 0 24 24"><path d="M3 6h13M3 12h8M3 18h8M17 12v8M13 16h8"/></svg>';
@@ -6,7 +6,7 @@
   const bg = u => u ? `url("${u.replace(/["\\\n]/g, '')}")` : '';
   $('#bMin').innerHTML = ICON.min; $('#bX').innerHTML = ICON.x;
   $('#bMin').onclick = () => A.cmd('minKitap'); $('#bX').onclick = () => A.cmd('closeKitap'); $('#bSade').onclick = () => A.cmd('sade');
-  bindCommon(); volWheel($('.pb'));
+  bindCommon(); volWheel($('.pb')); volWheel($('.now'));
   let tt; const say = m => { const t = $('#toast'); t.textContent = m; t.classList.add('on'); clearTimeout(tt); tt = setTimeout(() => t.classList.remove('on'), 3000); };
   A.on('toast', say);
   const ERR = {
@@ -19,14 +19,30 @@
   const act = p => p.catch(c => { if (c !== 'login') say(errText(c)); });
 
   /* ---------- hangi ekran ---------- */
-  let st = null; const store = {}, q = $('#q');
-  const mode = m => { document.body.classList.remove('s-akis', 's-ara', 's-gir'); document.body.classList.add('s-' + m); $('#nav').hidden = m === 'gir'; };
+  let st = null; const store = {}, cache = new Map(), q = $('#q');
+  // m: cal (çalan şarkı) | akis | ara | gir (Kitaplık'ın halleri). Kitaplık kaldığı yerden açılır
+  let md = '', kitapMd = 'akis';
+  const mode = m => {
+    if (m !== 'cal') kitapMd = m; if (md === m) return; md = m; const B = document.body;
+    B.classList.remove('s-cal', 's-akis', 's-ara', 's-gir'); B.classList.add('s-' + m);
+    $('#nav').hidden = m === 'gir' || m === 'cal'; $('#navC').hidden = m !== 'cal';
+    $('#gCal').toggleAttribute('aria-current', m === 'cal'); $('#gKit').toggleAttribute('aria-current', m !== 'cal'); for (const b of [$('#gCal'), $('#gKit')]) if (b.hasAttribute('aria-current')) b.setAttribute('aria-current', 'page');
+    if (m === 'cal') loadQueue(); else measure();
+  };
+  const where = c => { const w = c ? 'cal' : 'kitap'; if (S.settings.bigPage !== w) A.cmd('set', { k: 'bigPage', v: w }); };
+  const goCal = () => { closePan(); mode('cal'); where(true); }, goKit = () => { closePan(); if (!st) return; if (!loaded) source(st.on ? 'lists' : 'mine'); else mode(kitapMd === 'cal' ? 'akis' : kitapMd); where(false); };
+  $('#gCal').onclick = goCal; $('#gKit').onclick = goKit; $('#bWho').onclick = () => md === 'cal' ? goKit() : goCal();
+  let loaded = false;                 // kapaklar ancak Kitaplık ilk açılınca indirilir
   function show(s) {
     const was = st && st.on, first = !st; st = s; if (!s) return; document.body.classList.toggle('bagli', s.on);
     q.placeholder = T(s.on ? 'Şarkı, albüm ara' : 'Liste linki yapıştır'); q.setAttribute('aria-label', q.placeholder);
     $('#gUri').textContent = s.redirect; if (s.id && !$('#gId').value) $('#gId').value = s.id;
     const b = $('#gGo'); b.textContent = T(s.busy ? 'Tarayıcıda onay bekleniyor…' : 'Bağlan');
-    if (s.on ? !was : first || was) { Object.keys(store).forEach(k => delete store[k]); source(s.on ? 'lists' : 'mine'); }
+    $('#spNote').textContent = s.on ? (s.me ? s.me.name + ' · ' : '') + T('bağlı') : T('Bütün listelerin ve arama için'); $('#bSp').textContent = T(s.on ? 'Bağlantıyı kes' : 'Bağlan');
+    if (s.on ? !was : first || was) {
+      Object.keys(store).forEach(k => delete store[k]); cache.clear(); loaded = false;
+      if (first && S.settings.bigPage === 'cal') mode('cal'); else if (md === 'cal' && !first) loadQueue(); else source(s.on ? 'lists' : 'mine');
+    }
   }
   // giriş yapılmamışken bir şey giriş isterse
   $('#bCon').onclick = () => { mode('gir'); }; $('#gX').innerHTML = ICON.x; $('#gX').onclick = () => { A.sp('cancel'); source('mine'); };
@@ -42,7 +58,7 @@
      pos sürekli bir sayı (hangi kapak ortada); hedefe yaylanarak gider. Yalnızca ekrandaki kapaklar sayfada durur,
      hareket bitince döngü tamamen durur. */
   const stage = $('#stage'), cards = new Map(), SPAN = 5;
-  let items = [], src = '', pos = 0, goal = 0, vel = 0, raf = 0, last = 0, cur = -1, wrap = false, W = 280;
+  let items = [], src = '', pos = 0, goal = 0, vel = 0, raf = 0, last = 0, cur = -1, wrap = false, W = 280, gapW = 118;
   const mod = i => wrap ? ((i % items.length) + items.length) % items.length : i;
   const clamp = v => wrap ? v : Math.max(0, Math.min(items.length - 1, v));
   const title = x => x.kind === 'liked' ? T('Beğenilen Şarkılar') : x.name;
@@ -62,7 +78,7 @@
       const d = i - pos, a = Math.abs(d); if (a > SPAN) continue;
       seen.add(i); let c = cards.get(i); if (!c) cards.set(i, c = card(i));
       const n = Math.max(-1, Math.min(1, d)), t = Math.abs(n);
-      c.style.transform = `translateX(${(n * W * .5 + d * W * .42).toFixed(1)}px) translateZ(${(-t * 90 - a * 58).toFixed(1)}px) rotateY(${(-n * 44).toFixed(2)}deg)`;
+      c.style.transform = `translateX(${(n * W * .5 + d * gapW).toFixed(1)}px) translateZ(${(-t * 90 - a * 58).toFixed(1)}px) rotateY(${(-n * 44).toFixed(2)}deg)`;
       c.style.zIndex = 100 - Math.round(a * 10); c.style.opacity = Math.max(0, Math.min(1, SPAN - a)).toFixed(2); c.classList.toggle('mid', a < .5); c.tabIndex = a < .5 ? 0 : -1;
     }
     for (const [i, c] of cards) if (!seen.has(i)) { c.remove(); cards.delete(i); }
@@ -75,7 +91,7 @@
   }
   const run = () => { if (!raf) { last = performance.now(); raf = requestAnimationFrame(step); } };
   const to = i => { goal = clamp(i); run(); };
-  const measure = () => { W = parseFloat(getComputedStyle(stage).height) - 34 || 280; if (items.length && !raf) draw(); };
+  const measure = () => { if (md === 'cal') return; W = parseFloat(getComputedStyle(stage).height) - 34 || 280; gapW = Math.max(W * .2, Math.min(W * .42, (stage.clientWidth * .58 - W * .8) / 4)); if (items.length && !raf) draw(); };
   addEventListener('resize', measure);
   function clear() { cards.forEach(c => c.remove()); cards.clear(); cur = -1; }
   function setItems(l, at = 0) {
@@ -110,7 +126,7 @@
   async function drop(x) { await A.sp('drop', x.id); delete store.mine; const at = Math.max(0, items.indexOf(x) - 1); store.mine = await call('mine').catch(() => []); if (src === 'mine') setItems(store.mine, Math.min(at, Math.max(0, store.mine.length - 1))); }
 
   /* ---------- ortadaki listenin adı ve şarkıları ---------- */
-  let ht, lt, seq = 0, list = null; const cache = new Map();
+  let ht, lt, seq = 0, list = null;
   const count = n => n + ' ' + T('şarkı');
   function head() {
     const x = items[cur], h = $('#hd'); clearTimeout(ht); clearTimeout(lt); if (!x) return;
@@ -159,11 +175,11 @@
   // çalan şarkı listede işaretlenir
   const norm = s => (s || '').toLocaleLowerCase('tr').trim();
   function mark() { const t = S.track && norm(S.track.title), a = S.track && norm(S.track.artist).split(',')[0]; $$('.sg').forEach(r => r.classList.toggle('on', !!t && norm(r._s.t) === t && norm(r._s.a).startsWith(a))); }
-  onUpdate(k => { if (k === 'track' || k === 'all') mark(); if (k === 'settings' && st) { if (cur >= 0) { const c = cur; cur = -1; cur = c; $('#hd h1').textContent = title(items[c]); } show(st); } });
+  onUpdate(k => { if (k === 'track' || k === 'all') { mark(); if (md === 'cal') { clearTimeout(qr); qr = setTimeout(loadQueue, 900); } } if (k === 'all' || k === 'settings') syncPan(); if (k === 'settings' && st) { if (cur >= 0) { const c = cur; cur = -1; cur = c; $('#hd h1').textContent = title(items[c]); } show(st); } });
 
   /* ---------- kaynaklar ---------- */
   async function source(k) {
-    src = k; mode('akis'); $$('nav [data-src]').forEach(b => b.setAttribute('aria-pressed', b.dataset.src === k)); if (raf) { cancelAnimationFrame(raf); raf = 0; }
+    src = k; loaded = true; mode('akis'); $$('nav [data-src]').forEach(b => b.setAttribute('aria-pressed', b.dataset.src === k)); if (raf) { cancelAnimationFrame(raf); raf = 0; }
     list = null; seq++; clearTimeout(lt);
     if (!store[k]) { clear(); items = []; $('#hd h1').textContent = ''; $('#hd p').textContent = ''; note($('#grid'), T('Kitaplığın açılıyor…')); try { store[k] = await call(k); } catch (e) { if (src !== k || e === 'login') return; const b = el('button', 'btn', T('Tekrar dene')); b.onclick = () => source(k); return note($('#grid'), errText(e), b); } }
     if (src === k) setItems(store[k]);
@@ -198,10 +214,51 @@
 
   addEventListener('keydown', e => {
     if (!st) return;
-    if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'f') { e.preventDefault(); q.focus(); q.select(); return; }
+    if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'f') { e.preventDefault(); if (md === 'cal') goKit(); if (md !== 'gir') { q.focus(); q.select(); } return; }
+    if (e.key === 'Escape' && $('.pan.on')) { closePan(); return; }
     if (e.target.matches('input')) { if (e.key === 'Escape') { q.value = ''; q.oninput(); q.blur(); } return; }
     if (e.target.closest('[role=slider], .vs') || !document.body.classList.contains('s-akis')) return;
     if (e.key === 'ArrowLeft' || e.key === 'ArrowRight') { e.preventDefault(); to(Math.round(goal) + (e.key === 'ArrowLeft' ? -1 : 1)); }
   });
-  A.sp('status').then(r => show(r.ok));
+  /* ---------- çalan şarkı: sözler ve sıradakiler ---------- */
+  const ly = new Lyrics($('#ly')); let qr, qs2 = 0;
+  setInterval(() => { if (!document.hidden && !S.frozen && md === 'cal' && !$('#vC').classList.contains('q-on')) ly.tick(now()); }, 50);
+  const tab = on => { $('#vC').classList.toggle('q-on', on); $('#tQu').setAttribute('aria-pressed', on); $('#tLy').setAttribute('aria-pressed', !on); if (on) loadQueue(); };
+  $('#tLy').onclick = () => tab(false); $('#tQu').onclick = () => tab(true);
+  async function loadQueue() {
+    if (md !== 'cal' || !$('#vC').classList.contains('q-on') || !st) return;
+    const g = $('#qgrid'), my = ++qs2, btn = (t, f) => { const b = el('button', 'btn main', T(t)); b.onclick = f; return b; };
+    if (!st.on) return note(g, T("Sıradaki şarkıları görmek için Spotify'ını bağla"), btn("Spotify'ını bağla", () => { goKit(); mode('gir'); }));
+    let l; try { l = await call('next'); } catch (e) { if (my !== qs2 || e === 'login') return; return note(g, e === '403' || e === '401' ? T("Bunun için Spotify'dan bir izin daha gerekiyor") : errText(e), e === '403' || e === '401' ? btn('İzin ver', () => act(call('connect'))) : btn('Tekrar dene', loadQueue)); }
+    if (my !== qs2) return; if (!l.length) return note(g, T('Sırada şarkı yok'));
+    const top = $('.qs .scr').scrollTop; g.classList.add('grid'); g.replaceChildren(...l.map((s, i) => { const r = row(s, i, () => act(call('skip', i + 1))); r.querySelector('.qu').remove(); return r; })); $('.qs .scr').scrollTop = top;
+  }
+
+  /* ---------- hızlı ayar panelleri ---------- */
+  const closePan = () => { $$('.pan.on').forEach(p => p.classList.remove('on')); $$('[data-pan]').forEach(b => b.setAttribute('aria-expanded', false)); };
+  $$('[data-pan]').forEach(b => b.onclick = () => { const p = $('#' + b.dataset.pan), was = p.classList.contains('on'); closePan(); if (!was) { p.classList.add('on'); p.scrollTop = 0; b.setAttribute('aria-expanded', true); } });
+  $$('.pan [data-x]').forEach(b => { b.innerHTML = ICON.x; b.onclick = closePan; });
+  document.addEventListener('pointerdown', e => { if (!e.target.closest('.pan, .rail, .pb, dialog, .lyc')) closePan(); });
+  const set = (k, v) => A.cmd('set', { k, v });
+  for (const [id, x] of LY_STYLES) { const b = el('button', '', T(x)); b.dataset.v = id; b.onclick = () => set('lyricsStyle', id); $('#cSt').append(b); }
+  for (const f of FONTS) { const b = el('button', '', T(f[1])); b.dataset.v = f[0]; if (f[2]) { b.style.fontFamily = f[2] + ', var(--font)'; b.style.fontWeight = f[3]; b.style.fontSize = Math.round(9.6 / (f[4] || .73) * (f[0] === 'unbounded' ? .85 : f[0] === 'archivo' ? .84 : f[0] === 'caveat' ? 1.35 : 1)) + 'px'; } b.onclick = () => set('lyricsFont', f[0]); $('#cFt').append(b); }
+  $$('.pan .sw').forEach(b => b.onclick = () => set(b.dataset.k, b.getAttribute('aria-checked') !== 'true'));
+  $$('.seg[data-seg]').forEach(g => g.onclick = e => { const b = e.target.closest('button'); if (b) set(g.dataset.seg, b.dataset.v); });
+  $('#wSh').onclick = e => { const b = e.target.closest('button'); if (b) A.cmd('widgetShape', Number(b.dataset.v)); };
+  $('#bHome').onclick = () => A.cmd('islandHome'); $('#bQuit').onclick = () => A.cmd('exit'); $('#bReport').onclick = () => { closePan(); openReport(say); };
+  $('#bStatic').onclick = doBtn($('#bStatic'), async () => A.staticWall(await makeWallpaper()), 'Uygulandı', 'Uygula'); $('#bRestore').onclick = doBtn($('#bRestore'), () => A.restoreWall(), 'Geri alındı', 'Geri al');
+  $('#bSp').onclick = () => { if (st && st.on) A.sp('logout'); else { goKit(); mode('gir'); } };
+  const DEF = { widgetLyrics: true, motionCover: true }, DV = { bgMode: 'soft', fullLayout: 'side', perf: 'auto', lang: 'tr' };
+  function syncPan() {
+    const s = S.settings || {};
+    $$('.pan .sw').forEach(b => b.setAttribute('aria-checked', s[b.dataset.k] === undefined ? !!DEF[b.dataset.k] : !!s[b.dataset.k]));
+    $$('.seg[data-seg]').forEach(g => g.querySelectorAll('button').forEach(b => b.setAttribute('aria-pressed', (s[g.dataset.seg] || DV[g.dataset.seg]) === b.dataset.v)));
+    for (const [id, k, d, l] of [['#cSt', 'lyricsStyle', 'lines', LY_STYLES], ['#cFt', 'lyricsFont', 'default', FONTS]]) $$(id + ' button').forEach((b, i) => { b.setAttribute('aria-pressed', (s[k] || d) === b.dataset.v); b.textContent = T(l[i][1]); });
+    const w = s.widgetBounds, W2 = w ? w.width - 28 : 420, H2 = w ? w.height - 28 : 166, sh = H2 <= 76 ? 3 : W2 / H2 >= 1.5 ? 0 : W2 / H2 <= .82 ? 2 : 1;
+    $$('#wSh button').forEach((b, i) => b.setAttribute('aria-pressed', i === sh)); $('#gDuv').classList.toggle('lit', !!s.liveWall); $('#gWid').classList.toggle('lit', !!s.widget); $('#rHome').hidden = !(s.island && s.islandPos);
+  }
+  let upS = null; const drawUpd = u => { upS = u; if (!u) return; const l = updText(u), b = $('#bCheck'); b.textContent = l.btn; b.disabled = l.busy; b.classList.toggle('main', !!u.ver); $('#updNote').textContent = l.note; $('#gAya').classList.toggle('new', !!u.ver); };
+  A.on('update', drawUpd); A.on('init', d => drawUpd(d.update)); A.on('settings', () => drawUpd(upS)); $('#bCheck').onclick = () => A.cmd('update', upS && upS.ver ? 'go' : 'check');
+  const begin = () => A.sp('status').then(r => show(r.ok)); let began = false;
+  const start = () => { if (!began) { began = true; begin(); } }; A.on('init', start); if (S.settings.lyricsStyle) start();   // bilgiler sayfadan önce gelmiş olabilir
 }

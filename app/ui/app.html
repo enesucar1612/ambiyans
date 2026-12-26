@@ -6,7 +6,7 @@
 <link rel="stylesheet" href="base.css">
 <style>
 body { display: flex; flex-direction: column; }
-.fx::after { background: linear-gradient(rgb(0 0 0 / .15), rgb(0 0 0 / .5)); }
+:root .fx.fx::after { background: linear-gradient(rgb(0 0 0 / .34), rgb(0 0 0 / .52)); z-index: 2; }
 .top { position: relative; z-index: 2; height: 38px; flex: none; display: flex; align-items: center; padding: 0 4px 0 14px; -webkit-app-region: drag; }
 .top .nm { font-weight: 700; font-size: 13px; display: flex; align-items: center; gap: 8px; margin-right: auto; }
 .top .nm i { width: 20px; height: 20px; background: center/100% 100%; } .playing .top .nm i { animation: spin 4s linear infinite; }
@@ -85,13 +85,6 @@ main { position: relative; z-index: 1; flex: 1; min-height: 0; display: grid; gr
 .keys { font-size: 11.5px; opacity: .45; margin: 8px 4px 0; line-height: 1.4; }
 .lab { font-size: 12px; opacity: .55; padding: 10px 14px 6px; }
 .btn.main { background: var(--c1); color: var(--on); } .btn:disabled { opacity: .55; }
-/* sorun raporu penceresi */
-.rep { width: min(460px, calc(100vw - 32px)); max-height: calc(100vh - 32px); margin: auto; padding: 18px; border: 0; border-radius: 18px; color: #fff; background: rgb(24 24 26 / .97); box-shadow: 0 24px 70px rgb(0 0 0 / .6), inset 0 0 0 1px rgb(255 255 255 / .1); overflow-y: auto; }
-.rep::backdrop { background: rgb(0 0 0 / .5); } .rep h2 { margin: 0 0 4px; font-size: 16px; } .rep p { margin: 0 0 12px; font-size: 12.5px; opacity: .7; line-height: 1.4; }
-.rep textarea, .rep input { width: 100%; padding: 9px 11px; border: 0; border-radius: 10px; background: rgb(255 255 255 / .09); color: inherit; font: inherit; font-size: 13px; resize: none; user-select: text; } .rep textarea { height: 74px; margin-bottom: 8px; }
-.rep :is(textarea, input):focus-visible { outline: 2px solid var(--hl); outline-offset: 0; } .rep ::placeholder { color: rgb(255 255 255 / .45); }
-.rep details { margin: 10px 0 14px; font-size: 12.5px; } .rep summary { cursor: pointer; opacity: .8; } .rep pre { max-height: 150px; overflow: auto; margin: 8px 0 0; padding: 9px; border-radius: 10px; background: rgb(0 0 0 / .35); font: 11px/1.45 Consolas, monospace; white-space: pre-wrap; word-break: break-word; user-select: text; }
-.rep .bt { display: flex; gap: 8px; justify-content: flex-end; } .rep .bt .btn:first-child { margin-right: auto; } .rep .er { color: #ff9b9b; font-size: 12.5px; margin: 0 0 10px; } .rep .er:empty { display: none; }
 .toast { position: fixed; left: 50%; bottom: 16px; transform: translate(-50%, 20px); opacity: 0; z-index: 9; padding: 9px 15px; border-radius: 99px; background: rgb(0 0 0 / .78); font-size: 13px; transition: .3s; pointer-events: none; }
 .toast.on { opacity: 1; transform: translate(-50%, 0); }
 </style>
@@ -150,18 +143,10 @@ main { position: relative; z-index: 1; flex: 1; min-height: 0; display: grid; gr
     </div>
   </section>
 </main>
-<dialog class="rep" id="rep">
-  <h2>Sorun bildir</h2>
-  <p>Rapor yalnızca sen "Gönder"e basınca geliştiriciye gider.</p>
-  <textarea id="repMsg" maxlength="2000" placeholder="Ne oldu? Ne yaparken oldu?"></textarea>
-  <input id="repTo" maxlength="200" placeholder="Sana ulaşabileceğimiz bir yer (isteğe bağlı)">
-  <details><summary>Gönderilecek bilgiler</summary><pre id="repTxt"></pre></details>
-  <div class="er" id="repEr" role="alert"></div>
-  <div class="bt"><button class="btn" id="repCopy">Kopyala</button><button class="btn" id="repX">Vazgeç</button><button class="btn main" id="repGo">Gönder</button></div>
-</dialog>
 <div class="toast" id="toast" role="status"></div>
 <script src="i18n.js"></script>
 <script src="shared.js"></script>
+<script src="araclar.js"></script>
 <script>
 {
   $('#bMin').innerHTML = ICON.min; $('#bX').innerHTML = ICON.x;
@@ -204,23 +189,12 @@ main { position: relative; z-index: 1; flex: 1; min-height: 0; display: grid; gr
   A.on('toast', m => { const t = $('#toast'); t.textContent = m; t.classList.add('on'); clearTimeout(tt); tt = setTimeout(() => t.classList.remove('on'), 2600); });
   $('#bQuit').onclick = () => A.cmd('exit');
   $('#perf').onclick = e => { const b = e.target.closest('button'); if (b) A.cmd('set', { k: 'perf', v: b.dataset.v }); };
-  // sorun raporu: ne gideceği önce gösterilir
   const say = m => { const t = $('#toast'); t.textContent = m; t.classList.add('on'); clearTimeout(tt); tt = setTimeout(() => t.classList.remove('on'), 2600); };
-  $('#bReport').onclick = async () => { $('#repEr').textContent = ''; $('#rep').showModal(); $('#repMsg').focus(); $('#repTxt').textContent = await A.reportText(); };
-  $('#repX').onclick = () => $('#rep').close(); $('#rep').onclick = e => { if (e.target === $('#rep')) $('#rep').close(); };
-  $('#repCopy').onclick = async () => { await A.reportCopy(); say(T('Kopyalandı')); $('#rep').close(); };
-  $('#repGo').onclick = async () => {
-    const b = $('#repGo'); b.disabled = true; b.textContent = T('Gönderiliyor…'); $('#repEr').textContent = '';
-    try { await A.reportSend({ msg: $('#repMsg').value, contact: $('#repTo').value }); $('#repMsg').value = ''; $('#rep').close(); say(T('Rapor gönderildi, teşekkürler')); }
-    catch (e) { $('#repEr').textContent = T('Gönderilemedi. İnternetini denetle ya da "Kopyala" ile bize kendin ilet.'); }
-    b.disabled = false; b.textContent = T('Gönder');
-  };
+  $('#bReport').onclick = () => openReport(say);
   // güncelleme
   const drawUpd = u => {
-    if (!u) return; const act = u.st === 'iniyor' || u.st === 'kuruluyor', has = !!u.ver;
-    const lab = u.st === 'iniyor' ? T('İndiriliyor') + ' ' + PC(u.pct) : u.st === 'kuruluyor' ? T('Kuruluyor…') : has ? T('Güncelle') + ' ' + u.ver : T('Güncelleme denetle');
-    $('#bUpd').hidden = !has; $('#bUpd').textContent = lab; $('#bCheck').textContent = lab; $('#bUpd').disabled = $('#bCheck').disabled = act; $('#bCheck').classList.toggle('main', has);
-    $('#updNote').textContent = u.cur + (u.st === 'guncel' ? ' · ' + T('en güncel sürüm') : u.st === 'hata' ? ' · ' + T(has ? 'güncellenemedi, tekrar dene' : 'denetlenemedi, internetini kontrol et') : '');
+    if (!u) return; const l = updText(u);
+    $('#bUpd').hidden = !u.ver; $('#bUpd').textContent = $('#bCheck').textContent = l.btn; $('#bUpd').disabled = $('#bCheck').disabled = l.busy; $('#bCheck').classList.toggle('main', !!u.ver); $('#updNote').textContent = l.note;
   };
   let upSt = null; A.on('update', u => { upSt = u; drawUpd(u); });
   A.on('init', d => { upSt = d.update; drawUpd(upSt); }); A.on('settings', () => drawUpd(upSt));
@@ -236,27 +210,6 @@ main { position: relative; z-index: 1; flex: 1; min-height: 0; display: grid; gr
     try { await A.staticWall(await makeWallpaper()); b.textContent = T('Uygulandı'); } catch (e) { b.textContent = T('Hata'); }
     setTimeout(() => b.textContent = T('Uygula'), 2000);
   };
-  async function makeWallpaper() {
-    const W = (S.screen && S.screen.w) || 1920, H = (S.screen && S.screen.h) || 1080;
-    const c = document.createElement('canvas'); c.width = W; c.height = H; const x = c.getContext('2d');
-    const gray = R.classList.contains('idle') ? ' grayscale(1)' : '';
-    x.fillStyle = getComputedStyle(R).getPropertyValue('--dk').trim() || '#000'; x.fillRect(0, 0, W, H);
-    if (S.track && S.track.art) {
-      // ortadaki kapak için yüksek çözünürlüklü hali (bulunamazsa küçüğü)
-      const hi = A.hiArt ? await A.hiArt().catch(() => '') : '';
-      const load = u => new Promise((res, rej) => { const i = new Image(); i.onload = () => res(i); i.onerror = rej; i.src = u; });
-      const im = await load(S.track.art), imHi = hi ? await load(hi).catch(() => im) : im;
-      const sm = document.createElement('canvas'); sm.width = 160; sm.height = 90; const sx = sm.getContext('2d');
-      sx.filter = 'blur(10px) saturate(1.7)' + gray; sx.drawImage(im, -40, -60, 240, 240);
-      x.imageSmoothingQuality = 'high'; x.drawImage(sm, 8, 6, 144, 78, 0, 0, W, H);
-      x.fillStyle = 'rgba(0,0,0,.28)'; x.fillRect(0, 0, W, H);
-      const s = Math.round(H * .48), px = (W - s) / 2, py = (H - s) / 2, r = s * .04;
-      x.save(); x.shadowColor = 'rgba(0,0,0,.55)'; x.shadowBlur = s * .18; x.shadowOffsetY = s * .05;
-      x.beginPath(); x.roundRect(px, py, s, s, r); x.fillStyle = '#000'; x.fill(); x.restore();
-      x.save(); x.beginPath(); x.roundRect(px, py, s, s, r); x.clip(); x.filter = gray ? 'grayscale(1)' : 'none'; x.imageSmoothingQuality = 'high'; x.drawImage(imHi, px, py, s, s); x.restore();
-    }
-    return c.toDataURL('image/png');
-  }
   setInterval(() => { if (!document.hidden && !S.frozen) ly.tick(now()); }, 50);
 }
 </script>

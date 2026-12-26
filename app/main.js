@@ -72,7 +72,7 @@ function isFrozenFor(w) {
   if (w === islandW) return coverState === 2;
   if (w === widgetW) return coverState === 2 && !settings.widgetTop;
   if (coverState > 0) return true;
-  return (w === wallW || w === mainW) && (fullOn || alive(roomW));
+  return (w === wallW || w === mainW || w === kitapW) && (fullOn || alive(roomW));
 }
 function applyFreeze() { [wallW, mainW, islandW, widgetW].filter(alive).forEach(w => w.webContents.send('freeze', isFrozenFor(w))); }
 function setCovered(st) {
@@ -114,7 +114,9 @@ function computeLite() {
 }
 
 /* ---------------- windows ---------------- */
-function showMain() {
+// Kullanılan son pencere hangisiyse o açılır: büyük (kitap.html) ya da küçük (app.html)
+function showMain() { if (settings.big) openKitap(); else showSmall(); }
+function showSmall() {
   if (alive(mainW)) { if (mainW.isMinimized()) mainW.restore(); mainW.show(); mainW.focus(); return; }
   makeMain();
 }
@@ -163,7 +165,7 @@ function makeTray() {
     { label: T("Ambiyans'ı aç"), click: showMain },
     { label: T('Tam ekran'), click: toggleFull },
     { label: T('Plak odası'), click: openRoom },
-    { label: T('Kitaplık'), click: openKitap },
+    { label: T('Kitaplık'), click: () => { settings.big = true; settings.bigPage = 'kitap'; saveSettings(); openKitap(); } },
     { type: 'separator' },
     { label: T('Canlı duvar kağıdı'), type: 'checkbox', checked: !!settings.liveWall, click: m => setLive(m.checked) },
     { label: 'Widget', type: 'checkbox', checked: !!settings.widget, click: m => ipcSet('widget', m.checked) },
@@ -194,7 +196,7 @@ function makeMain() {
   mainW.on('moved', () => keep(false)); mainW.on('resized', () => keep(true));
   mainW.on('close', () => keep(false));
   applyLogo();
-  mainW.on('closed', () => { mainW = null; if (!app.isQuitting) hintTray(); });
+  mainW.on('closed', () => { mainW = null; if (!app.isQuitting && !alive(kitapW)) hintTray(); });
 }
 
 /* Kapalı barın sol üst köşesi pencerenin hep aynı noktasında (IO) durur; açılan panel (IP) onun çevresinde yer bulur:
@@ -391,7 +393,8 @@ function makeFull() {
   w.webContents.once('did-finish-load', () => ensureHiArt(state.track));
   w.on('closed', () => { if (fullW === w) { fullW = null; fullOn = false; fullOpen = null; applyFreeze(); } });
 }
-const fullDisplay = () => screen.getDisplayMatching(alive(mainW) ? mainW.getBounds() : screen.getPrimaryDisplay().bounds);
+const homeDisplay = () => { const w = [kitapW, mainW].find(x => alive(x) && x.isVisible() && !x.isMinimized()); return w ? screen.getDisplayMatching(w.getBounds()) : screen.getPrimaryDisplay(); };
+const fullDisplay = homeDisplay;
 // kullanılmayan hazır pencere bellekte kalmasın diye kısa süre sonra kapanır
 function warmFull() {
   if (fullOn || alive(roomW)) return;
@@ -1302,10 +1305,10 @@ ipcMain.handle('sp', async (e, op, a) => {
 });
 function openKitap() {
   if (alive(kitapW)) { if (kitapW.isMinimized()) kitapW.restore(); kitapW.show(); kitapW.focus(); return; }
-  const wa = screen.getDisplayMatching(alive(mainW) ? mainW.getBounds() : screen.getPrimaryDisplay().bounds).workArea, k = settings.kitapSize || {};
+  const wa = homeDisplay().workArea, k = settings.kitapSize || {};
   const width = Math.min(k.width || 1180, wa.width), height = Math.min(k.height || 780, wa.height);
   kitapW = mk('kitap.html', { width, height, x: Math.round(wa.x + (wa.width - width) / 2), y: Math.round(wa.y + (wa.height - height) / 2), minWidth: 820, minHeight: 600, frame: false, throttle: true, backgroundColor: '#0b0b0b', title: 'Ambiyans', icon: path.join(__dirname, 'icon.png') });
-  kitapW.once('ready-to-show', () => { kitapW.show(); if (alive(mainW)) mainW.hide(); });
+  kitapW.once('ready-to-show', () => { kitapW.show(); if (alive(mainW)) mainW.destroy(); });   // tek pencere açık kalır, bellek boşa gitmez
   kitapW.on('resized', () => { const b = kitapW.getBounds(); settings.kitapSize = { width: b.width, height: b.height }; saveSettings(); });
   kitapW.on('closed', () => { kitapW = null; if (!app.isQuitting && !(alive(mainW) && mainW.isVisible())) hintTray(); });
 }
@@ -1323,7 +1326,7 @@ ipcMain.handle('room:pickView', async () => {
 /* plak odası penceresi */
 function openRoom() {
   if (alive(roomW)) { roomW.show(); roomW.focus(); return; }
-  const d = screen.getDisplayMatching(alive(mainW) ? mainW.getBounds() : screen.getPrimaryDisplay().bounds);
+  const d = homeDisplay();
   roomW = mk('room.html', { x: d.bounds.x, y: d.bounds.y, width: d.bounds.width, height: d.bounds.height, frame: false, backgroundColor: '#07060c' });
   // kimliği eksik plakları arka planda sırayla tamamla (song.link dakikada ~10 istek kabul eder)
   (async () => { for (const r of records.filter(x => !x.uri && x.src === 'auto' && !(x.idFail && Date.now() - x.idFail < ID_RETRY)).slice(0, 12)) { if (!alive(roomW)) break; await resolveSpotify(r).catch(() => {}); await new Promise(z => setTimeout(z, 7000)); } })();
@@ -1351,8 +1354,8 @@ ipcMain.on('cmd', (e, c, a) => {
     case 'vol': setVol(a); break;
     case 'full': toggleFull(); break;
     case 'room': openRoom(); break;
-    case 'kitap': openKitap(); break;
-    case 'sade': showMain(); if (alive(kitapW)) kitapW.close(); break;
+    case 'kitap': settings.big = true; settings.bigPage = 'kitap'; saveSettings(); openKitap(); break;
+    case 'sade': settings.big = false; saveSettings(); showSmall(); if (alive(kitapW)) kitapW.close(); break;
     case 'closeKitap': if (alive(kitapW)) kitapW.close(); break;
     case 'minKitap': if (alive(kitapW)) kitapW.minimize(); break;
     case 'closeRoom': if (alive(roomW)) roomW.close(); break;
@@ -1378,6 +1381,14 @@ ipcMain.on('cmd', (e, c, a) => {
         widgetW.setBounds(clampToWork({ x: Math.round(a.x), y: Math.round(a.y), width: w, height: h }));
       }
       break;
+    case 'widgetShape': {
+      // yatay, kare, dikey, bar (widget.html'deki boyutlarla aynı)
+      const z = [[500, 268], [348, 348], [308, 448], [370, 86]][a]; if (!z) break;
+      if (!alive(widgetW)) { const o = settings.widgetBounds, wa = screen.getPrimaryDisplay().workArea; settings.widgetBounds = { x: o ? o.x : wa.x + wa.width - z[0] - 6, y: o ? o.y : wa.y + wa.height - z[1] - 6, width: z[0], height: z[1] }; settings.widgetPad = WPAD; ipcSet('widget', true); break; }
+      const b = wBounds(), d = screen.getDisplayMatching(b).workArea, right = b.x + b.width / 2 > d.x + d.width / 2, low = b.y + b.height / 2 > d.y + d.height / 2;
+      wSize = { width: z[0], height: z[1] };       // hangi köşeye yakınsa o köşede kalır
+      widgetW.setBounds(clampToWork({ x: right ? b.x + b.width - z[0] : b.x, y: low ? b.y + b.height - z[1] : b.y, width: z[0], height: z[1] })); placeWidget(); bc('settings', settings); break;
+    }
     case 'widgetDragStart': if (alive(widgetW)) { widgetDrag = wBounds(); widgetW.setAlwaysOnTop(true, 'screen-saver'); } break;
     case 'widgetMove':
       // setPosition, ölçekli ekranlarda pencereyi her adımda biraz büyütüyor (Electron/Windows hatası):
@@ -1473,7 +1484,7 @@ app.whenReady().then(() => {
   makeTray();
   setTimeout(fixShortcuts, 3000);
   setTimeout(rememberOrigWall, 1500);
-  makeMain();
+  showMain();
   if (settings.island) makeIsland();
   if (settings.widget) makeWidget();
   if (settings.liveWall) setLive(true);

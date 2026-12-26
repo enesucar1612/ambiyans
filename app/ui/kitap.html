@@ -6,37 +6,44 @@
 <link rel="stylesheet" href="base.css">
 <style>
 body { display: flex; flex-direction: column; --w: clamp(150px, calc(46vh - 88px), 340px); }
-:root .fx.fx::after { background: linear-gradient(rgb(0 0 0 / .34), rgb(0 0 0 / .58) 55%, rgb(0 0 0 / .66)); z-index: 2; }
-.hd, .top, .sg, .pb { text-shadow: 0 1px 10px rgb(0 0 0 / .35); } .box.glass, .pb.glass, .gir.glass, .sets.glass, nav.glass { background-color: rgb(0 0 0 / .2); }
-.top { position: relative; z-index: 6; height: 40px; flex: none; display: flex; align-items: center; padding: 0 4px 0 14px; -webkit-app-region: drag; }
-.top .nm { font-weight: 700; font-size: 13px; display: flex; align-items: center; gap: 8px; margin-right: auto; }
-.top .nm i { width: 20px; height: 20px; background: center/100% 100%; } .playing .top .nm i { animation: spin 4s linear infinite; }
+:root .fx.fx::after { background: linear-gradient(rgb(0 0 0 / .5), rgb(0 0 0 / .62) 55%, rgb(0 0 0 / .68)); z-index: 2; }
+.hd, .rail, .sg, .pb, .now { text-shadow: 0 1px 10px rgb(0 0 0 / .35); } .col .glass, .rail.glass { background-color: rgb(0 0 0 / .2); }
+/* sol menü */
+#app { position: relative; z-index: 1; flex: 1; min-height: 0; display: flex; gap: 10px; padding: 10px; }
+.rail { position: relative; z-index: 5; width: 88px; flex: none; padding: 12px 7px 8px; display: flex; flex-direction: column; gap: 3px; overflow-y: auto; -webkit-app-region: drag; } .rail::-webkit-scrollbar { width: 0; }
+.rail > i[data-logo] { width: 34px; height: 34px; flex: none; margin: 0 auto 10px; background: center/100% 100%; } .playing .rail > i { animation: spin 4s linear infinite; } .frozen .rail > i { animation-play-state: paused; }
 @keyframes spin { to { rotate: 360deg; } }
-.top button { -webkit-app-region: no-drag; width: 38px; height: 30px; border-radius: 7px; display: grid; place-items: center; opacity: .8; }
-.top button:hover { background: rgb(255 255 255 / .12); opacity: 1; } .top button.cl:hover { background: #c42b1c; }
-.top svg { width: 15px; height: 15px; fill: currentColor; }
-.top .back { width: auto; padding: 0 13px; margin-right: 4px; display: flex; gap: 7px; border-radius: 99px; background: rgb(255 255 255 / .15); font-size: 12.5px; font-weight: 600; opacity: 1; } .top .back:hover { background: rgb(255 255 255 / .24); }
-.top .back svg { fill: none; stroke: currentColor; stroke-width: 2.2; stroke-linecap: round; stroke-linejoin: round; }
-main { position: relative; z-index: 1; flex: 1; min-height: 0; display: flex; flex-direction: column; align-items: center; padding: 2px 14px 12px; }
+.rail button { position: relative; z-index: 1; -webkit-app-region: no-drag; flex: 0 1 60px; min-height: 48px; border-radius: 16px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 5px; font-size: 12px; font-weight: 600; transition: background .2s; }
+.rail button:hover { background: rgb(255 255 255 / .11); } .rail button[aria-expanded=true] { background: rgb(255 255 255 / .2); }
+.rail button[aria-current=page] { background: var(--c1); color: var(--on); }
+.rail svg { width: 21px; height: 21px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+.rail hr { flex: none; width: 56px; height: 1px; margin: 7px auto; border: 0; background: rgb(255 255 255 / .17); } .rail .sp { flex: 1; }
+.rail em { display: flex; align-items: center; gap: 4px; font-style: normal; } .rail em::after { content: ''; width: 6px; height: 6px; border-radius: 50%; background: rgb(255 255 255 / .34); } .rail .lit em::after { background: var(--hl); box-shadow: 0 0 6px var(--hl); }
+.rail .new::after { content: ''; position: absolute; top: 8px; right: 20px; width: 9px; height: 9px; border-radius: 50%; background: var(--hl); }
+.col { flex: 1; display: flex; flex-direction: column; gap: 10px; }
+.top { height: 46px; flex: none; display: flex; align-items: center; gap: 10px; -webkit-app-region: drag; } .top > * { -webkit-app-region: no-drag; } .top .gap { flex: 1; align-self: stretch; -webkit-app-region: drag; }
+.top .wb { width: 36px; height: 34px; border-radius: 9px; display: grid; place-items: center; opacity: .85; margin-left: -8px; } .top .wb:hover { background: rgb(255 255 255 / .14); opacity: 1; } .top .wb.cl:hover { background: #c42b1c; } .top .wb svg { width: 15px; height: 15px; fill: currentColor; }
+.top .back { height: 34px; padding: 0 14px; display: flex; align-items: center; gap: 7px; border-radius: 99px; background: rgb(255 255 255 / .15); font-size: 12.5px; font-weight: 600; white-space: nowrap; } .top .back:hover { background: rgb(255 255 255 / .24); }
+.top .back svg { width: 14px; height: 14px; fill: none; stroke: currentColor; stroke-width: 2.2; stroke-linecap: round; stroke-linejoin: round; }
 .glass.pill { border-radius: 99px; }
 
 /* üst sekmeler + arama */
-nav { flex: none; display: flex; align-items: center; gap: 3px; padding: 5px; font-weight: 600; font-size: 14px; }
-nav[hidden] { display: none; }
-nav > button { position: relative; height: 38px; padding: 0 19px; border-radius: 99px; transition: background .2s; } nav > button:hover { background: rgb(255 255 255 / .1); }
-nav > button[aria-pressed=true] { background: rgb(255 255 255 / .2); }
-nav label { position: relative; display: flex; align-items: center; gap: 9px; height: 38px; width: 200px; padding: 0 14px; border-radius: 99px; background: rgb(0 0 0 / .24); cursor: text; transition: width .4s cubic-bezier(.2, .9, .25, 1), background .2s; }
-nav label:focus-within, .s-ara nav label { width: min(380px, 40vw); background: rgb(0 0 0 / .36); }
-nav label svg { width: 16px; height: 16px; flex: none; fill: none; stroke: currentColor; stroke-width: 2.3; stroke-linecap: round; opacity: .85; }
-nav input { flex: 1; border: 0; outline: 0; background: none; color: inherit; font: inherit; font-weight: 500; user-select: text; } nav input::placeholder { color: rgb(255 255 255 / .7); }
-nav input::-webkit-search-cancel-button { filter: invert(1); opacity: .7; }
+.nav { flex: none; display: flex; align-items: center; gap: 3px; padding: 5px; font-weight: 600; font-size: 14px; }
+.nav[hidden] { display: none; }
+.nav > button { position: relative; height: 38px; padding: 0 19px; border-radius: 99px; transition: background .2s; } .nav > button:hover { background: rgb(255 255 255 / .1); }
+.nav > button[aria-pressed=true] { background: rgb(255 255 255 / .2); }
+.nav label { position: relative; display: flex; align-items: center; gap: 9px; height: 38px; width: 200px; padding: 0 14px; border-radius: 99px; background: rgb(0 0 0 / .24); cursor: text; transition: width .4s cubic-bezier(.2, .9, .25, 1), background .2s; }
+.nav label:focus-within, .s-ara .nav label { width: min(380px, 40vw); background: rgb(0 0 0 / .36); }
+.nav label svg { width: 16px; height: 16px; flex: none; fill: none; stroke: currentColor; stroke-width: 2.3; stroke-linecap: round; opacity: .85; }
+.nav input { flex: 1; border: 0; outline: 0; background: none; color: inherit; font: inherit; font-weight: 500; user-select: text; } .nav input::placeholder { color: rgb(255 255 255 / .7); }
+.nav input::-webkit-search-cancel-button { filter: invert(1); opacity: .7; }
 
 /* kapak akışı */
 .cv .rm { position: absolute; right: 10px; top: 10px; width: 32px; height: 32px; border-radius: 50%; background: rgb(0 0 0 / .55); display: grid; place-items: center; opacity: 0; transition: opacity .2s; } .cv .rm svg { position: static; width: 15px; height: 15px; fill: #fff; } .cv.mid:hover .rm { opacity: 1; }
-nav > .con { background: var(--c1); color: var(--on); } nav > .con:hover { background: var(--c1); filter: brightness(1.08); } body:not(.bagli) nav :is([data-src=lists], [data-src=albums]), .bagli nav .con { display: none; }
+.nav > .con { background: var(--c1); color: var(--on); } .nav > .con:hover { background: var(--c1); filter: brightness(1.08); } body:not(.bagli) .nav :is([data-src=lists], [data-src=albums]), .bagli .nav .con { display: none; }
 .view { display: none; flex: 1; min-height: 0; width: 100%; flex-direction: column; align-items: center; }
-.s-akis #vA, .s-ara #vS, .s-gir #vG { display: flex; }
-.stage { position: relative; flex: none; width: 100%; height: calc(var(--w) + 34px); margin-top: 12px; perspective: 1150px; touch-action: none; cursor: grab; }
+.s-akis #vA, .s-ara #vS, .s-gir #vG { display: flex; } .s-cal #vC { display: grid; }
+.stage { position: relative; flex: none; width: 100%; height: calc(var(--w) + 34px); margin-top: 0; clip-path: inset(-12px 0 -60px 0); perspective: 1150px; touch-action: none; cursor: grab; }
 .stage.drag { cursor: grabbing; }
 .cv { position: absolute; left: 50%; top: 10px; width: var(--w); height: var(--w); margin-left: calc(var(--w) / -2); border-radius: 20px; will-change: transform; backface-visibility: hidden;
   background: linear-gradient(145deg, #3d3d42, #17171a); box-shadow: 0 30px 54px -20px rgb(0 0 0 / .8); overflow: hidden; cursor: inherit; }
@@ -52,7 +59,7 @@ nav > .con { background: var(--c1); color: var(--on); } nav > .con:hover { backg
 .hd p { margin: 0; font-size: 13.5px; opacity: .8; }
 
 /* şarkılar */
-.box { flex: 1; min-height: 96px; width: 100%; max-width: 1040px; padding: 8px; overflow: hidden; display: flex; flex-direction: column; }
+.box { flex: 1; min-height: 96px; width: 100%; padding: 8px; overflow: hidden; display: flex; flex-direction: column; }
 .scr { position: relative; flex: 1; min-height: 0; overflow-y: auto; border-radius: 17px; }
 .scr::-webkit-scrollbar { width: 6px; } .scr::-webkit-scrollbar-thumb { background: rgb(255 255 255 / .2); border-radius: 6px; }
 .grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(290px, 1fr)); gap: 2px 8px; }
@@ -70,19 +77,42 @@ nav > .con { background: var(--c1); color: var(--on); } nav > .con:hover { backg
 .btn { height: 38px; padding: 0 18px; border-radius: 99px; background: rgb(255 255 255 / .16); font-size: 13.5px; font-weight: 650; } .btn:hover { background: rgb(255 255 255 / .24); } .btn.main { background: var(--c1); color: var(--on); } .btn:disabled { opacity: .5; }
 
 /* arama */
-#vS { max-width: 1040px; margin: 14px auto 0; gap: 12px; }
+#vS { gap: 10px; }
 .sets { flex: none; width: 100%; padding: 14px 16px; } .sets[hidden] { display: none; }
 .sets h2, #vS .box h2 { margin: 0 0 10px; font-size: 14px; font-weight: 700; } #vS .box h2 { margin: 6px 8px 8px; }
 .strip { position: relative; display: flex; gap: 14px; overflow-x: auto; padding-bottom: 4px; } .strip::-webkit-scrollbar { height: 6px; } .strip::-webkit-scrollbar-thumb { background: rgb(255 255 255 / .2); border-radius: 6px; }
 .al { flex: none; width: clamp(92px, 16vh, 132px); text-align: left; animation: in .4s both cubic-bezier(.2, .9, .3, 1); } .al i { display: block; width: 100%; aspect-ratio: 1; border-radius: 13px; background: rgb(255 255 255 / .1) center/cover; margin-bottom: 7px; transition: transform .25s; } .al:hover i { transform: translateY(-3px); }
 .al b { display: block; font-size: 13px; font-weight: 600; } .al small { display: block; font-size: 12px; opacity: .76; } .al :is(b, small) { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 
+/* çalıyor */
+#vC { grid-template-columns: minmax(0, .9fr) minmax(0, 1.1fr); gap: 10px; align-items: stretch; }
+.now { padding: 22px; display: flex; flex-direction: column; align-items: center; justify-content: center; text-align: center; min-height: 0; overflow: hidden; container-type: size; }
+.art { position: relative; height: min(66cqh, 78cqw * .82); aspect-ratio: 1.22; margin: 0 auto 20px; flex: none; }
+.art .vin { position: absolute; right: 0; top: 4%; height: 92%; aspect-ratio: 1; border-radius: 50%; background: radial-gradient(circle, var(--c1) 0 15%, #111 16% 17%, transparent 17.5%), repeating-radial-gradient(circle, #1b1b1b 0 1px, #0b0b0b 1.5px 3px); box-shadow: 0 10px 30px rgb(0 0 0 / .6); transform: translateX(-28%); transition: transform .8s cubic-bezier(.3, 1.2, .5, 1); animation: spin 2s linear infinite; animation-play-state: paused; }
+:is(.playing, .paused) .art .vin { transform: none; } .playing:not(.frozen) .s-cal .art .vin { animation-play-state: running; }
+.art .cover { position: absolute; left: 0; top: 0; height: 100%; aspect-ratio: 1; border-radius: 18px; box-shadow: 0 24px 50px -14px rgb(0 0 0 / .75); }
+.now .t { max-width: 100%; font-size: clamp(20px, 6.2cqw, 34px); font-weight: 800; letter-spacing: -.025em; line-height: 1.2; } .now .a { max-width: 100%; font-size: clamp(14px, 3.2cqw, 18px); }
+.lyc { position: relative; overflow: hidden; min-height: 0; } .lyc .ly { position: absolute; inset: 0; --ls: clamp(22px, 2.7vw, 38px); text-shadow: 0 1px 14px rgb(0 0 0 / .4); } .lyc .ly-lines { padding: 0 30px; }
+.lyc .qs { position: absolute; inset: 8px; display: none; flex-direction: column; } .q-on .lyc .qs { display: flex; } .q-on .lyc .ly { visibility: hidden; } .qs .grid { grid-template-columns: 1fr; }
+
 /* oynatıcı */
-.pb { flex: none; width: 100%; max-width: 700px; margin-top: 12px; padding: 7px 16px 7px 8px; display: flex; align-items: center; gap: 13px; }
-.pb .cover { width: 50px; height: 50px; flex: none; border-radius: 50%; } .playing .pb .cover { animation: spin 8s linear infinite; } .frozen .pb .cover { animation-play-state: paused; }
-.pb .md { flex: 1; } .pb .ln { display: flex; gap: 7px; font-size: 14px; } .pb .ln .a { flex: 0 1 auto; } .pb .t { flex: 0 1 auto; }
-.pb .ctr { gap: 3px; } .pb .ctr button { width: 40px; height: 40px; } .pb .ctr .pp { width: 46px; height: 46px; } .pb .vol { width: 116px; }
-.s-gir .pb { display: none; }
+.pb { position: relative; flex: none; height: 74px; padding: 0 20px 0 8px; display: flex; align-items: center; gap: 18px; }
+.pb .who { width: clamp(170px, 22vw, 270px); flex: none; padding: 5px 10px 5px 5px; display: flex; align-items: center; gap: 12px; border-radius: 17px; text-align: left; transition: background .2s; } .pb .who:hover { background: rgb(255 255 255 / .11); }
+.pb .cover { width: 50px; height: 50px; flex: none; border-radius: 12px; } .pb .who > span { flex: 1; } .pb .who :is(.t, .a) { display: block; } .pb .t { font-size: 14.5px; } .pb .a { font-size: 13px; }
+.pb .ctr { gap: 3px; flex: none; } .pb .ctr button { width: 42px; height: 42px; } .pb .ctr .pp { width: 48px; height: 48px; } .pb .vol { width: 130px; flex: none; }
+.pb .ln { flex: 1; display: flex; align-items: center; gap: 12px; font-size: 12.5px; font-variant-numeric: tabular-nums; } .pb .ln .bar { flex: 1; } .pb .ln span { opacity: .85; }
+
+/* yan panel */
+.pan { position: absolute; z-index: 20; left: 108px; top: 10px; width: 368px; max-height: calc(100% - 104px); padding: 17px 18px 18px; border-radius: 24px; overflow-y: auto; background: color-mix(in srgb, var(--dk) 55%, rgb(24 23 28)); box-shadow: 0 30px 80px rgb(0 0 0 / .6), inset 0 1px 1px rgb(255 255 255 / .38), inset 0 0 0 1px rgb(255 255 255 / .13); display: none; flex-direction: column; gap: 9px; animation: pan .28s cubic-bezier(.2, .9, .3, 1); }
+.pan.on { display: flex; } @keyframes pan { from { opacity: 0; transform: translateX(-14px); } } .pan::-webkit-scrollbar { width: 6px; } .pan::-webkit-scrollbar-thumb { background: rgb(255 255 255 / .2); border-radius: 6px; }
+.pan > h2 { margin: 0 0 2px; font-size: 20px; font-weight: 800; letter-spacing: -.02em; } .pan h3 { margin: 5px 0 -1px; font-size: 13px; font-weight: 700; opacity: .84; }
+.pan .x { position: absolute; right: 13px; top: 13px; width: 34px; height: 34px; border-radius: 50%; display: grid; place-items: center; } .pan .x:hover { background: rgb(255 255 255 / .14); } .pan .x svg { width: 17px; height: 17px; fill: currentColor; }
+.chips { flex: none; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 5px; } #cSt { grid-template-columns: repeat(4, minmax(0, 1fr)); } #cSt button { font-size: 12.5px; letter-spacing: -.01em; } .chips button { height: 37px; padding: 0 4px; border-radius: 12px; background: rgb(255 255 255 / .1); font-size: 13px; font-weight: 600; white-space: nowrap; overflow: hidden; } .chips button:hover { background: rgb(255 255 255 / .18); }
+.chips button[aria-pressed=true], .seg button[aria-pressed=true] { background: var(--c1); color: var(--on); }
+.seg { flex: none; display: flex; gap: 3px; padding: 4px; border-radius: 14px; background: rgb(0 0 0 / .3); } .seg button { flex: 1; height: 34px; border-radius: 11px; font-size: 13px; font-weight: 600; } .seg button:not([aria-pressed=true]):hover { background: rgb(255 255 255 / .12); }
+.rw { flex: none; display: flex; align-items: center; gap: 12px; min-height: 42px; font-size: 14px; font-weight: 600; } .rw > span { flex: 1; line-height: 1.3; } .rw small { display: block; font-size: 12.5px; font-weight: 400; opacity: .78; } .rw .btn { height: 34px; padding: 0 14px; font-size: 13px; flex: none; }
+.sw { width: 44px; height: 26px; flex: none; border-radius: 99px; background: rgb(255 255 255 / .22); position: relative; transition: background .25s; } .sw::after { content: ''; position: absolute; left: 3px; top: 3px; width: 20px; height: 20px; border-radius: 50%; background: #fff; transition: transform .25s cubic-bezier(.3, 1.4, .5, 1); } .sw[aria-checked=true] { background: var(--c1); } .sw[aria-checked=true]::after { transform: translateX(18px); background: var(--on); }
+.pan hr { flex: none; width: 100%; height: 1px; margin: 3px 0; border: 0; background: rgb(255 255 255 / .14); } .keys { margin: 2px 0 0; font-size: 12px; line-height: 1.5; opacity: .72; }
 
 /* ilk bağlantı */
 #vG { justify-content: center; } .gir { width: min(620px, 100%); max-height: 100%; overflow-y: auto; padding: 26px 28px 24px; }
@@ -98,17 +128,36 @@ nav > .con { background: var(--c1); color: var(--on); } nav > .con:hover { backg
 </head>
 <body>
 <div class="fx" aria-hidden="true"><canvas></canvas><canvas></canvas><canvas></canvas></div>
-<header class="top">
-  <div class="nm"><i data-logo></i>Ambiyans</div>
-  <button class="back" id="bSade"><svg viewBox="0 0 24 24"><path d="M4 14h6v6M20 10h-6V4M14 10l7-7M10 14l-7 7"/></svg><span>Sade görünüm</span></button>
-  <button id="bMin" aria-label="Küçült"></button><button id="bX" class="cl" aria-label="Kapat"></button>
-</header>
-<main>
-  <nav class="glass pill" id="nav" hidden>
-    <button data-src="lists" aria-pressed="true">Listeler</button><button data-src="albums" aria-pressed="false">Albümler</button><button data-src="mine" aria-pressed="false">Dinlediklerim</button>
-    <label><svg viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><path d="M20 20l-4-4"/></svg><input id="q" type="search" placeholder="Şarkı, albüm ara" aria-label="Ara" autocomplete="off"></label>
-    <button class="con" id="bCon">Spotify'ını bağla</button>
+<div id="app">
+  <nav class="rail glass" aria-label="Menü">
+    <i data-logo></i>
+    <button id="gCal"><svg viewBox="0 0 24 24"><path d="M9 18V6l11-2v12M9 18a3 3 0 1 1-6 0 3 3 0 0 1 6 0zM20 16a3 3 0 1 1-6 0 3 3 0 0 1 6 0z"/></svg>Çalıyor</button>
+    <button id="gKit"><svg viewBox="0 0 24 24"><path d="M5 4v16M10 4v16M14.5 5l5 14.5"/></svg>Kitaplık</button>
+    <button id="gOda" data-act="room"><svg viewBox="0 0 24 24"><path d="M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18zM12 9.5a2.5 2.5 0 1 0 0 5 2.5 2.5 0 0 0 0-5z"/></svg>Plak odası</button>
+    <button id="gTam" data-act="full"><svg viewBox="0 0 24 24"><path d="M4 9V4h5M15 4h5v5M20 15v5h-5M9 20H4v-5"/></svg>Tam ekran</button>
+    <hr>
+    <button id="gGor" data-pan="pGor" aria-expanded="false"><svg viewBox="0 0 24 24"><path d="M12 3a9 9 0 1 0 0 18c1.5 0 2-1 1.5-2.2-.6-1.500.4-2.800 2-2.800H18a3 3 0 0 0 3-3c0-5.500-4-10-9-10zM7.500 11.500h.01M11 7.500h.01M15.500 8.500h.01"/></svg>Görünüm</button>
+    <button id="gDuv" data-pan="pDuv" aria-expanded="false"><svg viewBox="0 0 24 24"><path d="M3 5h18v11H3zM9 20h6M12 16v4"/></svg><em>Duvar</em></button>
+    <button id="gWid" data-pan="pWid" aria-expanded="false"><svg viewBox="0 0 24 24"><path d="M4 4h7v7H4zM15 4h5M15 8h5M4 15h16M4 19h10"/></svg><em>Widget</em></button>
+    <span class="sp"></span>
+    <button id="gAya" data-pan="pAya" aria-expanded="false"><svg viewBox="0 0 24 24"><path d="M4 7h9M19 7h1M4 17h1M11 17h9M16 4.5v5M8 14.5v5"/></svg>Ayarlar</button>
   </nav>
+  <div class="col">
+  <header class="top">
+    <div class="nav glass pill" id="nav" hidden>
+      <button data-src="lists" aria-pressed="true">Listeler</button><button data-src="albums" aria-pressed="false">Albümler</button><button data-src="mine" aria-pressed="false">Dinlediklerim</button>
+      <label><svg viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><path d="M20 20l-4-4"/></svg><input id="q" type="search" placeholder="Şarkı, albüm ara" aria-label="Ara" autocomplete="off"></label>
+      <button class="con" id="bCon">Spotify'ını bağla</button>
+    </div>
+    <div class="nav glass pill" id="navC" hidden><button id="tLy" aria-pressed="true">Sözler</button><button id="tQu" aria-pressed="false">Sıradakiler</button></div>
+    <span class="gap"></span>
+    <button class="back" id="bSade"><svg viewBox="0 0 24 24"><path d="M4 14h6v6M20 10h-6V4M14 10l7-7M10 14l-7 7"/></svg><span>Küçük pencere</span></button>
+    <button class="wb" id="bMin" aria-label="Küçült"></button><button class="wb cl" id="bX" aria-label="Kapat"></button>
+  </header>
+  <section class="view" id="vC">
+    <div class="glass now"><div class="art"><div class="vin"></div><div class="cover" data-motion></div></div><div class="t" data-f="t"></div><div class="a" data-f="a"></div></div>
+    <div class="glass lyc"><div class="ly" id="ly"></div><div class="qs"><div class="scr"><div class="grid" id="qgrid"></div></div></div></div>
+  </section>
   <section class="view" id="vA">
     <div class="stage" id="stage"></div>
     <div class="hd" id="hd"><h1 data-f="hn"></h1><p data-f="hi"></p></div>
@@ -136,16 +185,58 @@ nav > .con { background: var(--c1); color: var(--on); } nav > .con:hover { backg
       <p class="nt">Şifreni yalnızca Spotify'ın kendi sayfasına yazarsın, Ambiyans görmez. Bağlantı bilgisi bu bilgisayarda şifreli saklanır.</p>
     </div>
   </section>
-  <footer class="glass pill pb">
-    <div class="cover"></div>
-    <div class="md"><div class="ln"><span class="t" data-f="t"></span><span class="a" data-f="a"></span></div><div class="bar" data-seek><b><i></i></b></div></div>
+  <footer class="glass pb">
+    <button class="who" id="bWho" title="Sözleri aç / kapat"><span class="cover" style="flex:none"></span><span><span class="t" data-f="t"></span><span class="a" data-f="a"></span></span></button>
     <div class="ctr" data-auto></div>
+    <div class="ln"><span data-f="cur">0:00</span><div class="bar" data-seek><b><i></i></b></div><span data-f="dur">0:00</span></div>
     <div data-vol></div>
   </footer>
-</main>
+  </div>
+
+  <aside class="pan" id="pGor" aria-label="Görünüm"><button class="x" data-x aria-label="Kapat"></button><h2>Görünüm</h2>
+    <h3>Söz stili</h3><div class="chips" id="cSt"></div>
+    <h3>Yazı tipi</h3><div class="chips" id="cFt"></div>
+    <h3>Arka plan</h3>
+    <div class="seg" data-seg="bgMode"><button data-v="soft">Yumuşak</button><button data-v="vivid">Belirgin</button></div>
+    <div class="rw"><span>Hareketli kapak<small>Apple Music'te hareketli kapağı olan albümlerde</small></span><button class="sw" role="switch" data-k="motionCover" aria-label="Hareketli kapak"></button></div>
+    <hr>
+    <h3>Tam ekranda</h3>
+    <div class="seg" data-seg="fullLayout"><button data-v="side">Kapak solda</button><button data-v="center">Kapak ortada</button></div>
+    <div class="rw"><span>Sözleri göster</span><button class="sw" role="switch" data-k="fullLyrics" aria-label="Sözleri göster"></button></div>
+  </aside>
+  <aside class="pan" id="pDuv" aria-label="Duvar kağıdı"><button class="x" data-x aria-label="Kapat"></button><h2>Duvar kağıdı</h2>
+    <div class="rw"><span>Canlı duvar kağıdı<small>Kapak ve sözler masaüstünde oynar</small></span><button class="sw" role="switch" data-k="liveWall" aria-label="Canlı duvar kağıdı"></button></div>
+    <div class="rw"><span>Masaüstü simgelerini gizle</span><button class="sw" role="switch" data-k="hideIcons" aria-label="Masaüstü simgelerini gizle"></button></div>
+    <div class="rw"><span>Kapağı duvar kağıdı yap<small>Çalan şarkının kapağı sabit kalır</small></span><button class="btn" id="bStatic">Uygula</button></div>
+    <div class="rw"><span>Eski duvar kağıdına dön</span><button class="btn" id="bRestore">Geri al</button></div>
+  </aside>
+  <aside class="pan" id="pWid" aria-label="Widget ve bar"><button class="x" data-x aria-label="Kapat"></button><h2>Widget ve bar</h2>
+    <div class="rw"><span>Widget</span><button class="sw" role="switch" data-k="widget" aria-label="Widget"></button></div>
+    <h3>Şekil</h3>
+    <div class="seg" id="wSh"><button data-v="0">Yatay</button><button data-v="1">Kare</button><button data-v="2">Dikey</button><button data-v="3">Bar</button></div>
+    <div class="rw"><span>Widgetta sözler</span><button class="sw" role="switch" data-k="widgetLyrics" aria-label="Widgetta sözler"></button></div>
+    <div class="rw"><span>Widget hep üstte</span><button class="sw" role="switch" data-k="widgetTop" aria-label="Widget hep üstte"></button></div>
+    <hr>
+    <div class="rw"><span>Üst bar<small>Tutup istediğin yere sürükleyebilirsin</small></span><button class="sw" role="switch" data-k="island" aria-label="Üst bar"></button></div>
+    <div class="rw" id="rHome" hidden><span>Üst barın yeri</span><button class="btn" id="bHome">Üst ortaya al</button></div>
+  </aside>
+  <aside class="pan" id="pAya" aria-label="Ayarlar"><button class="x" data-x aria-label="Kapat"></button><h2>Ayarlar</h2>
+    <h3>Dil</h3>
+    <div class="seg" data-seg="lang" id="lang"><button data-v="tr">Türkçe</button><button data-v="en">English</button></div>
+    <h3>Performans</h3>
+    <div class="seg" data-seg="perf"><button data-v="auto">Otomatik</button><button data-v="lite">Hafif</button><button data-v="full">Tam</button></div>
+    <hr>
+    <div class="rw"><span>Spotify<small id="spNote"></small></span><button class="btn" id="bSp">Bağlan</button></div>
+    <div class="rw"><span>Sürüm<small id="updNote"></small></span><button class="btn" id="bCheck">Güncelleme denetle</button></div>
+    <div class="rw"><span>Sorun raporu<small>Bir şey ters giderse bize gönder</small></span><button class="btn" id="bReport">Bildir</button></div>
+    <div class="rw"><span>Ambiyans'ı tamamen kapat<small>Pencereyi kapatınca arka planda çalışmaya devam eder</small></span><button class="btn" id="bQuit">Çık</button></div>
+    <p class="keys">Kısayollar: Ctrl+Alt+F tam ekran · tam ekranda ↑ ↓ ses, M sessiz, L sözler, S stil, Y yazı tipi, B arka plan, C kapak, W duvar kağıdı</p>
+  </aside>
+</div>
 <div class="toast" id="toast" role="status"></div>
 <script src="i18n.js"></script>
 <script src="shared.js"></script>
+<script src="araclar.js"></script>
 <script src="kitap.js"></script>
 </body>
 </html>

@@ -3,7 +3,7 @@
 const http = require('http'), crypto = require('crypto'), fs = require('fs');
 const API = 'https://api.spotify.com/v1', ACC = 'https://accounts.spotify.com', PORT = 43821, PATH = '/callback';
 const REDIRECT = `http://127.0.0.1:${PORT}${PATH}`, DASH = 'https://developer.spotify.com/dashboard';
-const SCOPES = 'playlist-read-private playlist-read-collaborative user-library-read user-read-playback-state user-modify-playback-state';
+const SCOPES = 'playlist-read-private playlist-read-collaborative user-library-read user-read-playback-state user-read-currently-playing user-modify-playback-state';
 const b64 = b => b.toString('base64url'), wait = ms => new Promise(r => setTimeout(r, ms));
 const fail = code => Object.assign(new Error(code), { code });
 
@@ -108,6 +108,9 @@ module.exports = function ({ file, fetch, shell, safeStorage, log, changed, mini
     // adı ve sanatçısı bilinen albümün Spotify adresi
     album: async ({ t, a }) => (((await api('/search?' + new URLSearchParams({ q: `album:${t} artist:${a}`, type: 'album', limit: '5' }))) || {}).albums || { items: [] }).items.filter(Boolean).map(album),
     play: b => play(b),
+    next: async () => { const j = await api('/me/player/queue'); return ((j && j.queue) || []).map(x => track(x)).filter(Boolean); },
+    // sıradaki n. şarkıya geç
+    skip: async n => { for (let i = 0; i < Math.min(20, n | 0); i++) { await api('/me/player/next', { method: 'POST' }); await wait(180); } return true; },
     queue: async uri => { await onDevice(d => api('/me/player/queue?uri=' + encodeURIComponent(uri) + (d ? '&device_id=' + d : ''), { method: 'POST' })); return true; },
   };
   // çalan cihaz yoksa bu bilgisayardaki Spotify seçilir; kapalıysa açılır ve hazır olması beklenir
