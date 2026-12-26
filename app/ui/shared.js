@@ -210,7 +210,7 @@ function prepareFx(im) {
   if (!$$('.fx canvas').length) return;
   FX.im = im; FX.src = {}; FX.soft = {};
   const id = FX.id = (FX.id || 0) + 1; FX.key = ''; paintFx();
-  setTimeout(() => { if (FX.id === id) ['s', 'sg', 'v', 'vg'].forEach(fxVariant); }, 350);
+  setTimeout(() => { if (FX.id === id) ['s', 'sg', 'v', 'vg'].forEach((v, k) => setTimeout(() => { if (FX.id === id) fxVariant(v); }, k * 120)); }, document.querySelector('.bigw') ? 1500 : 350);
 }
 function prepareFxPlain() {
   if (!$$('.fx canvas').length) return;
@@ -544,6 +544,8 @@ A.on('vol', v => { S.vol = v; volDraw(); });
 /* ---------- ortak bağlantılar ---------- */
 function bindCommon() {
   fillCtr(); bindVol(); onUpdate(k => { if (k === 'all') volDraw(); });
+  // tam ekran düğmesinin üzerine gelince pencere önceden hazırlanır: tıklayınca beklemeden açılır
+  let wt = 0; document.addEventListener('pointerover', e => { if (e.target.closest && e.target.closest('[data-act=full]') && Date.now() - wt > 1000) { wt = Date.now(); A.cmd('warmFull'); } });
   document.addEventListener('click', e => {
     const b = e.target.closest('[data-act]'); if (!b) return;
     const a = b.dataset.act;

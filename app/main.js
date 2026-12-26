@@ -66,7 +66,7 @@ function isFrozenFor(w) {
   if (w === islandW) return coverState === 2;
   if (w === widgetW) return coverState === 2 && !settings.widgetTop;
   if (coverState > 0) return true;
-  return (w === wallW || w === mainW) && (alive(fullW) || alive(roomW));
+  return (w === wallW || w === mainW) && (fullOn || alive(roomW));
 }
 function applyFreeze() { [wallW, mainW, islandW, widgetW].filter(alive).forEach(w => w.webContents.send('freeze', isFrozenFor(w))); }
 function setCovered(st) {
@@ -362,26 +362,62 @@ function placeWidget() {
 }
 
 // tam ekran pencere içi hazır olunca açılır: baştan fullscreen: true verilince Windows pencereyi boş (beyaz) gösteriyordu
-let fullGo = null;
-function showFull(w, wait, then, waitPage) {
-  let done = false;
+function showFull(w, wait, then) {
+  let done = false, n = 0;
   const go = () => { if (done || !alive(w)) return; done = true; w.setFullScreen(true); w.show(); w.focus(); then(); };
-  const need = waitPage ? 3 : 2; let n = 0; const step = () => { if (++n === need) setTimeout(go, wait); };
-  if (waitPage) fullGo = () => { fullGo = null; step(); };
+  const step = () => { if (++n === 2) setTimeout(go, wait); };
   w.once('ready-to-show', step); w.webContents.once('did-finish-load', step);
-  setTimeout(go, waitPage ? 1500 : 4000);                       // ne olursa olsun açılsın
+  setTimeout(go, 4000);                       // ne olursa olsun açılsın
 }
 
+/* Tam ekran: pencere önce görünmezken (saydamlık 0) çizilip ısınır, kareler akıcı olunca yumuşakça belirir. Böylece
+   ilk çizimlerin takılması ekranda görünmez. Düğmenin üzerine gelince hazırlık önceden başlar (warmFull). */
+let fullOn = false, fullOk = false, fullWarmT = null, fullOpen = null;
+function makeFull() {
+  if (alive(fullW)) return;
+  const d = fullDisplay(); fullOk = false; fullOpen = null;
+  const w = fullW = mk('full.html', { ...d.bounds, frame: false, backgroundColor: '#000000' }, { mode: 'full' });
+  w.webContents.once('did-finish-load', () => ensureHiArt(state.track));
+  w.on('closed', () => { if (fullW === w) { fullW = null; fullOn = false; fullOpen = null; applyFreeze(); } });
+}
+const fullDisplay = () => screen.getDisplayMatching(alive(mainW) ? mainW.getBounds() : screen.getPrimaryDisplay().bounds);
+// kullanılmayan hazır pencere bellekte kalmasın diye kısa süre sonra kapanır
+function warmFull() {
+  if (fullOn || alive(roomW)) return;
+  makeFull(); clearTimeout(fullWarmT);
+  fullWarmT = setTimeout(() => { if (!fullOn && alive(fullW)) fullW.close(); }, 12000);
+}
+function fadeWin(w, from, to, ms, then) {
+  const t0 = Date.now(), step = () => {
+    if (!alive(w)) return;
+    const k = Math.min(1, (Date.now() - t0) / ms); w.setOpacity(from + (to - from) * k);
+    if (k < 1) setTimeout(step, 8); else if (then) then();
+  };
+  step();
+}
 function toggleFull() {
-  if (alive(fullW)) { fullW.close(); return; }
-  const d = screen.getDisplayMatching(alive(mainW) ? mainW.getBounds() : screen.getPrimaryDisplay().bounds);
-  fullW = mk('full.html', {
-    x: d.bounds.x, y: d.bounds.y, width: d.bounds.width, height: d.bounds.height,
-    frame: false, backgroundColor: '#000000',
-  }, { mode: 'full' });
-  fullW.webContents.once('did-finish-load', () => ensureHiArt(state.track));
-  showFull(fullW, 0, applyFreeze, true);     // kapak çözülüp yerleşince sayfa 'fullReady' gönderir
-  fullW.on('closed', () => { fullW = null; applyFreeze(); });
+  if (fullOn) { closeFull(); return; }
+  clearTimeout(fullWarmT); const t0 = Date.now();
+  makeFull(); fullOn = true; const w = fullW;
+  let shown = false, seen = false;
+  // sayfa ısındı: belir
+  const reveal = slow => {
+    if (seen || !alive(w) || fullW !== w) return; seen = true;
+    log(`tam ekran ${Date.now() - t0} ms${slow ? ' (' + slow + ')' : ''}`); fadeWin(w, 0, 1, 170);
+  };
+  // kapak hazır: görünmeden ekrana yerleş, öteki pencereler dursun
+  const place = () => {
+    if (shown || !alive(w) || fullW !== w) return; shown = true;
+    w.setOpacity(0); w.setBounds(fullDisplay().bounds); w.setFullScreen(true); w.show(); w.focus(); applyFreeze();
+    w.webContents.send('reveal'); setTimeout(() => reveal('beklenmedi'), 700);
+  };
+  fullOpen = { place, reveal };
+  if (fullOk) place(); else setTimeout(place, 1500);       // ne olursa olsun açılsın
+}
+function closeFull() {
+  const w = fullW; if (!alive(w)) return;
+  fullW = null; fullOn = false; fullOpen = null; applyFreeze();          // arkadaki pencereler hemen canlansın
+  if (w.isVisible()) fadeWin(w, w.getOpacity(), 0, 120, () => w.close()); else w.close();
 }
 
 const wallPs = path.join(__dirname, 'wall.ps1');
@@ -1221,7 +1257,7 @@ function openRoom() {
 
 /* ---------------- ipc ---------------- */
 function ipcSet(k, v) {
-  if (k === 'liveWall') { setLive(!!v); if (v && alive(fullW)) fullW.close(); return; }
+  if (k === 'liveWall') { setLive(!!v); if (v) closeFull(); return; }
   // performans elle değiştirilirse takılma kaydı sıfırlanır (kullanıcının seçimi her zaman önce gelir)
   if (k === 'perf') delete settings.jankLite;
   settings[k] = v; saveSettings(); bc('settings', settings);
@@ -1241,7 +1277,9 @@ ipcMain.on('cmd', (e, c, a) => {
     case 'room': openRoom(); break;
     case 'closeRoom': if (alive(roomW)) roomW.close(); break;
     case 'roomFull': if (alive(roomW)) roomW.setFullScreen(!roomW.isFullScreen()); break;
-    case 'closeFull': if (alive(fullW)) fullW.close(); break;
+    case 'closeFull': closeFull(); break;
+    case 'warmFull': warmFull(); break;
+    case 'fullSmooth': if (fullOpen) fullOpen.reveal(a); break;
     case 'min': if (alive(mainW)) mainW.minimize(); break;
     case 'quit': if (alive(mainW)) mainW.close(); break; // pencereyi kapat, uygulama tepside kalır
     case 'show': showMain(); break;
@@ -1270,7 +1308,7 @@ ipcMain.on('cmd', (e, c, a) => {
       break;
     case 'widgetDrop': if (alive(widgetW)) { if (widgetDrag) { const b = widgetW.getBounds(); widgetW.setBounds({ x: b.x, y: b.y, width: widgetDrag.width, height: widgetDrag.height }); } widgetDrag = null; placeWidget(); } break;
     case 'hideWidget': settings.widget = false; saveSettings(); bc('settings', settings); if (alive(widgetW)) widgetW.destroy(); break;
-    case 'fullReady': if (fullGo) fullGo(); break;
+    case 'fullReady': if (alive(fullW) && e.sender === fullW.webContents) { fullOk = true; if (fullOpen) fullOpen.place(); } break;
     case 'set': { const { k, v } = a || {}; ipcSet(k, v); break; }
     case 'autoLite':
       // bir pencere sürekli takıldığını bildirdi: performans "Otomatik"se hafif moda geç ve bunu hatırla

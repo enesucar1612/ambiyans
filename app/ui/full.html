@@ -181,7 +181,14 @@ body { background: #000; }
     volWheel(document.body, '#styles');
     let ht, overHud = false;
     const poke = () => { document.body.classList.add('show'); document.body.classList.remove('hide-cursor'); clearTimeout(ht); ht = setTimeout(() => { if (overHud) return; document.body.classList.replace('show', 'hide-cursor') || document.body.classList.add('hide-cursor'); }, 2500); };
-    addEventListener('mousemove', poke); poke();
+    addEventListener('mousemove', poke);
+    // pencere görünmezken ilk kareler çizilir; üst üste akıcı kareler gelince ana sürece haber verilir, o zaman belirir
+    A.on('reveal', () => {
+      const t0 = performance.now(); let last = t0, ok = 0, worst = 0, n = 0;
+      const f = t => { const d = t - last; last = t; if (n++) { worst = Math.max(worst, d); ok = d < 26 ? ok + 1 : 0; }
+        if (ok >= 5 || t - t0 > 320) { A.cmd('fullSmooth', `ısınma ${Math.round(t - t0)} ms, gizlenen en uzun kare ${Math.round(worst)} ms`); poke(); } else requestAnimationFrame(f); };
+      requestAnimationFrame(f);
+    });
     // fare paneldeyken panel kaybolmasın
     const hud = $('.hud');
     hud.addEventListener('mouseenter', () => { overHud = true; clearTimeout(ht); });
