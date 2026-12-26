@@ -1308,7 +1308,7 @@ ipcMain.on('cmd', (e, c, a) => {
       break;
     case 'widgetDrop': if (alive(widgetW)) { if (widgetDrag) { const b = widgetW.getBounds(); widgetW.setBounds({ x: b.x, y: b.y, width: widgetDrag.width, height: widgetDrag.height }); } widgetDrag = null; placeWidget(); } break;
     case 'hideWidget': settings.widget = false; saveSettings(); bc('settings', settings); if (alive(widgetW)) widgetW.destroy(); break;
-    case 'fullReady': if (alive(fullW) && e.sender === fullW.webContents) { fullOk = true; if (fullOpen) fullOpen.place(); } break;
+    case 'fullReady': if (alive(fullW) && e.sender === fullW.webContents) { fullOk = true; log('tam ekran hazır: ' + a); if (fullOpen) fullOpen.place(); } break;
     case 'set': { const { k, v } = a || {}; ipcSet(k, v); break; }
     case 'autoLite':
       // bir pencere sürekli takıldığını bildirdi: performans "Otomatik"se hafif moda geç ve bunu hatırla

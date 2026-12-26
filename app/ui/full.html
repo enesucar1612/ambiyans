@@ -101,8 +101,9 @@ body { background: #000; }
 {
   const mode = new URLSearchParams(location.search).get('mode') || 'full';
   document.body.classList.add(mode, 'boot');
-  let ready = false;
-  const isReady = () => { if (ready || mode !== 'full') return; ready = true; setTimeout(() => A.cmd('fullReady'), 40); setTimeout(() => document.body.classList.remove('boot'), 500); };
+  let ready = false, tInit = 0; const tJs = performance.now();
+  A.on('init', () => { tInit = performance.now(); });
+  const isReady = () => { if (ready || mode !== 'full') return; ready = true; A.cmd('fullReady', `sayfa ${Math.round(tJs)}, veri ${Math.round(tInit)}, kapak ${Math.round(performance.now())} ms`); setTimeout(() => document.body.classList.remove('boot'), 500); };
   if (mode !== 'full') setTimeout(() => document.body.classList.remove('boot'), 1500);
   bindCommon();
   A.on('wallIn', () => requestAnimationFrame(() => document.body.classList.add('in')));
@@ -165,7 +166,9 @@ body { background: #000; }
     if (!u) { bigUrl = ''; big.style.backgroundImage = 'var(--art)'; isReady(); return; }
     if (u === bigUrl) return;
     const im = new Image(); im.src = u;
-    im.decode().then(() => { if (my === seq) { bigUrl = u; big.style.backgroundImage = `url("${u}")`; isReady(); } }).catch(() => { if (my === seq && S.track && u !== S.track.art) showBig(S.track.art); });
+    // pencere henüz görünmüyorsa decode() bekletilir (tarayıcı gizli pencerede resmi çözmeyi erteler): yüklenmesi yeter, çözme ısınma sırasında olur
+    const wait = ready || mode !== 'full' ? im.decode() : new Promise((ok, no) => { im.onload = ok; im.onerror = no; });
+    wait.then(() => { if (my === seq) { bigUrl = u; big.style.backgroundImage = `url("${u}")`; isReady(); } }).catch(() => { if (my === seq && S.track && u !== S.track.art) showBig(S.track.art); });
   };
   A.on('artHi', d => { if (!d || !S.track || d.key !== tKey(S.track)) return; S.track.hiWait = false; if (d.url) S.track.hi = d.url; showBig(S.track.hi || S.track.art); });
   onUpdate(k => {
