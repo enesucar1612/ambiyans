@@ -62,6 +62,8 @@ body { background: #000; }
 .flash { position: absolute; left: 50%; top: 6vh; z-index: 4; transform: translate(-50%, -8px); padding: 8px 16px; border-radius: 99px; background: rgb(0 0 0 / .55); font-size: 14px; font-weight: 600; opacity: 0; transition: opacity .3s, transform .3s; pointer-events: none; }
 .flash.on { opacity: 1; transform: translate(-50%, 0); }
 .wall .flash { display: none; }
+/* perde: 0 değil .01, çünkü tamamen saydam katmanları tarayıcı hiç çizmez, ısınma işe yaramazdı */
+body.full { background: var(--dk); transition: opacity .24s ease-out; } body.full.curtain { opacity: .01; transition-duration: .12s; }
 .hide-cursor, .hide-cursor * { cursor: none !important; }
 .wall .hud { display: none; }
 /* duvar kağıdı moduna yumuşak giriş/çıkış */
@@ -101,7 +103,7 @@ body { background: #000; }
 <script>
 {
   const mode = new URLSearchParams(location.search).get('mode') || 'full';
-  document.body.classList.add(mode, 'boot');
+  document.body.classList.add(mode, 'boot'); if (mode === 'full') document.body.classList.add('curtain');
   let ready = false, tInit = 0; const tJs = performance.now();
   A.on('init', () => { tInit = performance.now(); });
   const isReady = () => { if (ready || mode !== 'full') return; ready = true; A.cmd('fullReady', `sayfa ${Math.round(tJs)}, veri ${Math.round(tInit)}, kapak ${Math.round(performance.now())} ms`); setTimeout(() => document.body.classList.remove('boot'), 500); };
@@ -186,11 +188,12 @@ body { background: #000; }
     let ht, overHud = false;
     const poke = () => { document.body.classList.add('show'); document.body.classList.remove('hide-cursor'); clearTimeout(ht); ht = setTimeout(() => { if (overHud) return; document.body.classList.replace('show', 'hide-cursor') || document.body.classList.add('hide-cursor'); }, 2500); };
     addEventListener('mousemove', poke);
-    // pencere görünmezken ilk kareler çizilir; üst üste akıcı kareler gelince ana sürece haber verilir, o zaman belirir
+    // perde inikken ilk kareler çizilir; üst üste akıcı kareler gelince perde kalkar
+    A.on('conceal', () => document.body.classList.add('curtain'));
     A.on('reveal', () => {
       const t0 = performance.now(); let last = t0, ok = 0, worst = 0, n = 0;
       const f = t => { const d = t - last; last = t; if (n++) { worst = Math.max(worst, d); ok = d < 26 ? ok + 1 : 0; }
-        if (ok >= 5 || t - t0 > 320) { A.cmd('fullSmooth', `ısınma ${Math.round(t - t0)} ms, gizlenen en uzun kare ${Math.round(worst)} ms`); poke(); } else requestAnimationFrame(f); };
+        if (ok >= 5 || t - t0 > 320) { A.cmd('fullSmooth', `ısınma ${Math.round(t - t0)} ms, gizlenen en uzun kare ${Math.round(worst)} ms`); document.body.classList.remove('curtain'); poke(); } else requestAnimationFrame(f); };
       requestAnimationFrame(f);
     });
     // fare paneldeyken panel kaybolmasın

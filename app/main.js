@@ -376,8 +376,9 @@ function showFull(w, wait, then) {
   setTimeout(go, 4000);                       // ne olursa olsun açılsın
 }
 
-/* Tam ekran: pencere önce görünmezken (saydamlık 0) çizilip ısınır, kareler akıcı olunca yumuşakça belirir. Böylece
-   ilk çizimlerin takılması ekranda görünmez. Düğmenin üzerine gelince hazırlık önceden başlar (warmFull). */
+/* Tam ekran: ilk çizimlerin takılması görünmesin diye sayfa koyu bir perdeyle açılır, kareler akıcı olunca yumuşakça belirir.
+   Perde bilerek sayfanın içinde: pencere saydamlığı (setOpacity) kullanılınca Windows, ekran kaydı sürerken pencereye kare
+   göstertmeyi bırakıyor ve görüntü donuyordu. Düğmenin üzerine gelince hazırlık önceden başlar (warmFull). */
 let fullOn = false, fullOk = false, fullWarmT = null, fullOpen = null;
 function makeFull() {
   if (alive(fullW)) return;
@@ -393,37 +394,26 @@ function warmFull() {
   makeFull(); clearTimeout(fullWarmT);
   fullWarmT = setTimeout(() => { if (!fullOn && alive(fullW)) fullW.close(); }, 12000);
 }
-function fadeWin(w, from, to, ms, then) {
-  const t0 = Date.now(), step = () => {
-    if (!alive(w)) return;
-    const k = Math.min(1, (Date.now() - t0) / ms); w.setOpacity(from + (to - from) * k);
-    if (k < 1) setTimeout(step, 8); else if (then) then();
-  };
-  step();
-}
 function toggleFull() {
   if (fullOn) { closeFull(); return; }
   clearTimeout(fullWarmT); const t0 = Date.now();
   makeFull(); fullOn = true; const w = fullW;
   let shown = false, seen = false;
-  // sayfa ısındı: belir
-  const reveal = slow => {
-    if (seen || !alive(w) || fullW !== w) return; seen = true;
-    log(`tam ekran ${Date.now() - t0} ms${slow ? ' (' + slow + ')' : ''}`); fadeWin(w, 0, 1, 170);
-  };
-  // kapak hazır: görünmeden ekrana yerleş, öteki pencereler dursun
+  // kapak hazır: pencere perdeli (koyu) açılır, sayfa ilk kareleri perdenin arkasında çizip kendisi belirir
   const place = () => {
-    if (shown || !alive(w) || fullW !== w) return; shown = true;
-    w.setOpacity(0); w.setBounds(fullDisplay().bounds); w.setFullScreen(true); w.show(); w.focus(); applyFreeze();
-    w.webContents.send('reveal'); setTimeout(() => reveal('beklenmedi'), 700);
+    if (!alive(w) || fullW !== w) return;
+    if (!shown) { shown = true; w.setBounds(fullDisplay().bounds); w.setFullScreen(true); w.show(); w.focus(); applyFreeze(); }
+    w.webContents.send('reveal');
   };
+  const reveal = info => { if (!seen) { seen = true; log(`tam ekran ${Date.now() - t0} ms (${info})`); } };
   fullOpen = { place, reveal };
-  if (fullOk) place(); else setTimeout(place, 1500);       // ne olursa olsun açılsın
+  if (fullOk) place(); else setTimeout(() => { if (!shown) place(); }, 1500);       // ne olursa olsun açılsın
 }
 function closeFull() {
   const w = fullW; if (!alive(w)) return;
   fullW = null; fullOn = false; fullOpen = null; applyFreeze();          // arkadaki pencereler hemen canlansın
-  if (w.isVisible()) fadeWin(w, w.getOpacity(), 0, 120, () => w.close()); else w.close();
+  if (!w.isVisible()) { w.close(); return; }
+  w.webContents.send('conceal'); setTimeout(() => { if (alive(w)) w.close(); }, 130);
 }
 
 const wallPs = path.join(__dirname, 'wall.ps1');
