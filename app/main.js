@@ -15,6 +15,8 @@ const fs = require('fs');
 const { spawn, execFile } = require('child_process');
 const readline = require('readline');
 const { T, setLang } = require('./ui/i18n.js');
+// sorun raporlarının gittiği Google Form (herkese açık adres; yanıtları yalnızca form sahibi görür)
+const REPORT_FORM = { url: 'https://docs.google.com/forms/d/e/1FAIpQLSfykPECNQYcZF_CvSn_gXEE0DhdCdtkz75nl9T446Wscbf9jg/formResponse', version: 'entry.703575992', message: 'entry.742519899', contact: 'entry.381550955', report: 'entry.868613986' };
 
 const IS_WIN = process.platform === 'win32', IS_MAC = process.platform === 'darwin';
 if (!app.requestSingleInstanceLock()) { app.quit(); process.exit(0); }
@@ -54,7 +56,7 @@ function mk(file, opts, query) {
     ...opts,
   });
   w.loadFile(path.join(__dirname, 'ui', file), { query: { lang: settings.lang, ...query } });
-  w.webContents.on('did-finish-load', () => { w.webContents.send('init', { ...state, settings, screen: screenInfo() }); if (isFrozenFor(w)) w.webContents.send('freeze', true); setTimeout(lowerPriority, 1500); });
+  w.webContents.on('did-finish-load', () => { w.webContents.send('init', { ...state, settings, update: upd ? upd.state() : null, screen: screenInfo() }); if (isFrozenFor(w)) w.webContents.send('freeze', true); setTimeout(lowerPriority, 1500); });
   return w;
 }
 
@@ -117,7 +119,7 @@ function showMain() {
   makeMain();
 }
 /* simge tepsisi: ana pencere kapalıyken uygulama burada yaşar (Spotify gibi) */
-let tray = null, trayHinted = false;
+let upd = null, tray = null, trayHinted = false;
 /* logo şarkının rengini alır: açık pencerelerden biri çizer, görev çubuğu ve saat yanındaki simgeye konur */
 let logoKey = '', logoT = null, logoImgs = null;
 const logoImage = base => {
@@ -157,6 +159,7 @@ function makeTray() {
   tray = new Tray(img);
   tray.setToolTip('Ambiyans');
   const menu = () => Menu.buildFromTemplate([
+    ...(upd && upd.state().ver ? [{ label: T('Güncelle') + ' (' + upd.state().ver + ')', click: () => { showMain(); upd.install(); } }, { type: 'separator' }] : []),
     { label: T("Ambiyans'ı aç"), click: showMain },
     { label: T('Tam ekran'), click: toggleFull },
     { label: T('Plak odası'), click: openRoom },
@@ -1293,6 +1296,7 @@ ipcMain.on('cmd', (e, c, a) => {
     case 'exit': app.quit(); break;
     case 'islandDrag': dragIsland(!!a); break;
     case 'logo': askLogo(e.sender, String(a)); break;
+    case 'update': if (a === 'check') upd.check(true); else upd.install(); break;
     case 'islandHold': islandHold = !!a; break;     // panelde bir çubuk sürüklenirken imleç dışarı taşsa da kapanmasın
     case 'islandHome': dragIsland(false); settings.islandPos = null; saveSettings(); bc('settings', settings); if (alive(islandW)) islandPut(islandFit(null)); break;
     case 'islandMouse': break; // eski sürüm uyumu: artık ana süreç izliyor
@@ -1326,7 +1330,7 @@ ipcMain.on('cmd', (e, c, a) => {
       break;
   }
 });
-ipcMain.handle('report', async () => {
+async function reportText() {
   let gpuInfo = {};
   try { gpuInfo = await app.getGPUInfo('basic'); } catch (e) {}
   const dev = (gpuInfo.gpuDevice || []).map(d => `${d.vendorId}:${d.deviceId} ${d.driverVersion || ''}${d.active ? ' (aktif)' : ''}`).join(' | ');
@@ -1348,9 +1352,23 @@ ipcMain.handle('report', async () => {
     `şarkı: ${state.track ? state.track.title + ' - ' + state.track.artist + ' (' + state.track.app + ')' : 'yok'} | durum: ${state.pos ? state.pos.status : '-'}`,
     '--- kayıt ---', tail,
   ].join('\n');
-  clipboard.writeText(text);
-  return true;
+  // kişinin kullanıcı adı ve klasör yolu rapora girmesin
+  const home = os.homedir(), user = os.userInfo().username, esc = x => x.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+  return text.replace(new RegExp(esc(home), 'gi'), '~').replace(new RegExp(esc(home.replace(/\\/g, '\\\\')), 'gi'), '~').replace(new RegExp('([\\\\/]Users[\\\\/]+)' + esc(user), 'gi'), '$1…');
+}
+ipcMain.handle('report:text', reportText);
+ipcMain.handle('report:copy', async () => { clipboard.writeText(await reportText()); return true; });
+// rapor yalnızca kişi "Gönder"e basınca, ekranda gördüğü haliyle geliştiricinin Google Form'una gider
+let reportAt = 0;
+ipcMain.handle('report:send', async (e, { msg, contact } = {}) => {
+  if (Date.now() - reportAt < 20000) return true;
+  const b = new URLSearchParams();
+  b.set(REPORT_FORM.version, app.getVersion() + ' ' + process.platform); b.set(REPORT_FORM.message, String(msg || '').slice(0, 2000)); b.set(REPORT_FORM.contact, String(contact || '').slice(0, 200)); b.set(REPORT_FORM.report, (await reportText()).slice(0, 30000));
+  const r = await nfetch(REPORT_FORM.url, { method: 'POST', body: b.toString(), headers: { 'Content-Type': 'application/x-www-form-urlencoded' } }, 20000);
+  if (!r.ok) throw new Error('form ' + r.status);
+  reportAt = Date.now(); log('sorun raporu gönderildi'); return true;
 });
+
 ipcMain.handle('restoreWall', async () => {
   if (settings.liveWall) setLive(false);
   await new Promise(r => setTimeout(r, settings.liveWall ? 900 : 0));
@@ -1376,6 +1394,11 @@ app.whenReady().then(() => {
   loadSettings();
   loadRecords();
   computeLite();
+  upd = require('./update.js')({ app, shell, log, isWin: IS_WIN, fetch: (u, o, ms) => nfetch(u, o, ms || 20000), changed: u => bc('update', u) });
+  setTimeout(upd.check, 6000); setInterval(upd.check, 6 * 3600 * 1000);
+  // güncellemeden sonraki ilk açılış
+  if (settings.lastVer && upd.newer(app.getVersion(), settings.lastVer)) setTimeout(() => bc('toast', T('Güncellendi:') + ' ' + app.getVersion()), 3500);
+  if (settings.lastVer !== app.getVersion()) { settings.lastVer = app.getVersion(); saveSettings(); }
   makeTray();
   setTimeout(fixShortcuts, 3000);
   setTimeout(rememberOrigWall, 1500);

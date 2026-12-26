@@ -23,6 +23,8 @@ Zip dosyasını ayıkla, içindeki kurulum dosyasını aç. Uygulama imzalı olm
 - **Canlı duvar kağıdı:** Kapak ve sözler masaüstü simgelerinin arkasında oynar.
 - **Hareketli kapak:** Apple Music'te hareketli kapağı olan albümlerde kapak videosu gösterilir.
 - **3 boyutlu plak odası:** Dinlenen albümler bir plak kasasında birikir, pikaba takılan plak Spotify'da çalar.
+- **Tek tıkla güncelleme:** Yeni sürüm çıkınca uygulamada "Güncelle" düğmesi görünür. Dosya indirilir, SHA-256 özetiyle doğrulanır ve aynı yere kurulur.
+- **Sorun raporu:** Kullanıcı neyin gönderileceğini görür, "Gönder"e basınca rapor geliştiriciye ulaşır.
 
 | Ana pencere | Ayarlar |
 |---|---|
