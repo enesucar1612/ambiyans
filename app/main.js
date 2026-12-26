@@ -395,7 +395,17 @@ function warmFull() {
   fullWarmT = setTimeout(() => { if (!fullOn && alive(fullW)) fullW.close(); }, 12000);
 }
 function toggleFull() {
-  if (fullOn) { closeFull(); return; }
+  if (fullOn) closeFull(); else openFull();
+}
+/* Ekran kaydı sürerken Windows tam ekran penceremize ara sıra kare vermeyi bütünüyle kesiyor (uygulama çalışır, görüntü donar).
+   Sayfa bunu fark edip haber verir: arkada yeni bir pencere hazırlanır, hazır olunca donanın yerine geçer. */
+let stallAt = 0;
+function replaceFull() {
+  if (!fullOn || !alive(fullW) || Date.now() - stallAt < 1500) return;
+  stallAt = Date.now(); log('tam ekran kare alamıyor, pencere yenileniyor');
+  const old = fullW; fullW = null; openFull(old);
+}
+function openFull(old) {
   clearTimeout(fullWarmT); const t0 = Date.now();
   makeFull(); fullOn = true; const w = fullW;
   let shown = false, seen = false;
@@ -403,7 +413,7 @@ function toggleFull() {
   const place = () => {
     if (!alive(w) || fullW !== w) return;
     if (!shown) { shown = true; w.setBounds(fullDisplay().bounds); w.setFullScreen(true); w.show(); w.focus(); applyFreeze(); }
-    w.webContents.send('reveal');
+    w.webContents.send('reveal', !!old); if (old) { const o = old; old = null; setTimeout(() => { if (alive(o)) o.close(); }, 250); }
   };
   const reveal = info => { if (!seen) { seen = true; log(`tam ekran ${Date.now() - t0} ms (${info})`); } };
   fullOpen = { place, reveal };
@@ -1275,6 +1285,7 @@ ipcMain.on('cmd', (e, c, a) => {
     case 'roomFull': if (alive(roomW)) roomW.setFullScreen(!roomW.isFullScreen()); break;
     case 'closeFull': closeFull(); break;
     case 'warmFull': warmFull(); break;
+    case 'fullStall': if (alive(fullW) && e.sender === fullW.webContents) replaceFull(); break;
     case 'fullSmooth': if (fullOpen) fullOpen.reveal(a); break;
     case 'min': if (alive(mainW)) mainW.minimize(); break;
     case 'quit': if (alive(mainW)) mainW.close(); break; // pencereyi kapat, uygulama tepside kalır
