@@ -386,7 +386,7 @@ function select(it) {
   $('#selBar').hidden = !it;
   if (!it) return;
   const info = byType[it.d.type];
-  $('#selName').textContent = info.name;
+  $('#selName').textContent = T(info.name);
   $('#sColor').hidden = !info.colors && !info.shapes;
   $('#sRot').hidden = info.mount === 'wall';
 }
@@ -514,7 +514,7 @@ async function playFromCrate(r, mesh) {
   liftSleeve = mesh || recMeshes.get(r.id) || null;
   seq = { t: 0, r, oldY: vinyl.position.y, landed: false, sleeveBack: false };
   placed = r; placedAt = performance.now();
-  A.playRecord(r.id).then(res => toast(res && res.direct ? '♪ ' + r.title : res && res.search ? r.title + ' · Spotify\'da bulunamadı, aramada açıldı' : '♪ ' + r.title));
+  A.playRecord(r.id).then(res => toast(res && res.direct ? '♪ ' + r.title : res && res.search ? r.title + ' · ' + T("Spotify'da bulunamadı, aramada açıldı") : '♪ ' + r.title));
 }
 const _v = new THREE.Vector3(), _q = new THREE.Quaternion(), _e = new THREE.Euler();
 function updateSeq(dt) {
@@ -577,7 +577,7 @@ function pick(e) {
 }
 const tip = document.createElement('div'); tip.id = 'tip'; document.body.appendChild(tip);
 function showTip(e, h) {
-  if (h && h.kind === 'rec' && !seq) { const r = h.mesh.userData.rec; tip.innerHTML = `<b>${esc(r.title)}</b><span>${esc(r.artist || '')}</span><i>${h.mesh.userData.t.i === cur ? 'Tıkla: pikaba tak' : 'Tıkla: öne al'}</i>`; tip.style.transform = `translate(${e.clientX + 16}px, ${e.clientY + 14}px)`; tip.classList.add('on'); }
+  if (h && h.kind === 'rec' && !seq) { const r = h.mesh.userData.rec; tip.innerHTML = `<b>${esc(r.title)}</b><span>${esc(r.artist || '')}</span><i>${T(h.mesh.userData.t.i === cur ? 'Tıkla: pikaba tak' : 'Tıkla: öne al')}</i>`; tip.style.transform = `translate(${e.clientX + 16}px, ${e.clientY + 14}px)`; tip.classList.add('on'); }
   else tip.classList.remove('on');
 }
 const esc = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
@@ -675,7 +675,7 @@ function spawn(type) {
   const dir = new THREE.Vector3(); camera.getWorldDirection(dir);
   if (info.mount === 'wall') { d.wall = 'back'; d.u = Math.max(-2.2, Math.min(2.2, camera.position.x + dir.x * 2 + .7)); d.y = 1.8; }
   else { d.x = Math.max(-2, Math.min(2, camera.position.x + dir.x * 1.6)); d.z = Math.max(-1.4, Math.min(.6, camera.position.z + dir.z * 1.6)); d.r = 0; }
-  const it = addDeco(d); if (it) { select(it); saveDeco(); toast(info.name + ' eklendi · sürükleyerek yerleştir'); }
+  const it = addDeco(d); if (it) { select(it); saveDeco(); toast(T(info.name) + ' ' + T('eklendi · sürükleyerek yerleştir')); }
 }
 function setEditing(on) {
   editing = on; document.body.classList.toggle('editing', on);
@@ -686,20 +686,20 @@ function setEditing(on) {
 
 /* ======================= arayüz ======================= */
 function toast(msg) { const t = $('#toast'); t.textContent = msg; t.classList.add('on'); clearTimeout(toast.t); toast.t = setTimeout(() => t.classList.remove('on'), 3200); }
-const VIN_LABEL = r => { const v = r.vinyl || 'auto'; return v === 'auto' ? 'Otomatik' : v === 'black' ? 'Siyah' : v === 'picture' ? 'Kapak baskı' : 'Özel renk'; };
+const VIN_LABEL = r => { const v = r.vinyl || 'auto'; return T(v === 'auto' ? 'Otomatik' : v === 'black' ? 'Siyah' : v === 'picture' ? 'Kapak baskı' : 'Özel renk'); };
 function updateHud() {
   const r = recs[cur];
   $('#crateInfo').hidden = !r; $('#empty').hidden = !!r;
   if (!r) return;
   $('#cTitle').textContent = r.title; $('#cArtist').textContent = r.artist || '';
   $('#cCount').textContent = `${cur + 1} / ${recs.length}`;
-  $('#cSrc').textContent = r.src === 'link' ? 'link' : 'dinlediklerinden';
+  $('#cSrc').textContent = r.src === 'link' ? 'link' : T('dinlediklerinden');
   $('#cVin').textContent = VIN_LABEL(r);
   vinylLook(r, r.cover).then(l => { const dot = $('#cVinDot'); dot.style.background = l.picture ? `center/cover url("${r.cover}")` : l.color; });
 }
 $('#cPrev').onclick = () => flip(-1); $('#cNext').onclick = () => flip(1);
 $('#cPlay').onclick = () => { const r = recs[cur]; if (r) playFromCrate(r, recMeshes.get(r.id)); };
-$('#cDel').onclick = async () => { const r = recs[cur]; if (!r) return; await A.removeRecord(r.id); toast('Koleksiyondan çıkarıldı: ' + r.title); };
+$('#cDel').onclick = async () => { const r = recs[cur]; if (!r) return; await A.removeRecord(r.id); toast(T('Koleksiyondan çıkarıldı:') + ' ' + r.title); };
 // plak rengi: Otomatik → Siyah → Kapak baskı → Özel renk
 $('#cVinBtn').onclick = () => {
   const r = recs[cur]; if (!r) return;
@@ -713,11 +713,11 @@ $('#bAdd').onclick = () => { $('#addBox').hidden = !$('#addBox').hidden; $('#men
 $('#addBox').addEventListener('submit', async e => {
   e.preventDefault();
   const v = $('#link').value.trim(); if (!v) return;
-  const b = $('#addGo'); b.disabled = true; b.textContent = 'Ekleniyor…';
+  const b = $('#addGo'); b.disabled = true; b.textContent = T('Ekleniyor…');
   const res = await A.addRecord(v);
-  b.disabled = false; b.textContent = 'Ekle';
+  b.disabled = false; b.textContent = T('Ekle');
   if (res && res.error) { $('#addMsg').textContent = res.error; return; }
-  $('#addMsg').textContent = res && res.dup ? 'Bu plak zaten koleksiyonunda' : '';
+  $('#addMsg').textContent = res && res.dup ? T('Bu plak zaten koleksiyonunda') : '';
   if (!(res && res.dup)) { $('#link').value = ''; $('#addBox').hidden = true; cur = 0; toast('Koleksiyona eklendi'); }
 });
 $('#bClose').onclick = () => A.cmd('closeRoom');
@@ -728,7 +728,7 @@ $('#bEdit').onclick = () => setEditing(!editing);
 $('#swAuto').onclick = () => A.cmd('set', { k: 'autoCollect', v: !S.settings.autoCollect });
 $('#qual').onclick = e => { const b = e.target.closest('button'); if (b) A.cmd('set', { k: 'roomQuality', v: b.dataset.v }); };
 $('#vinylMode').onclick = e => { const b = e.target.closest('button'); if (b) A.cmd('set', { k: 'roomVinyl', v: b.dataset.v }); };
-$('#viewPick').onclick = async () => { const p = await A.pickView(); if (p) toast('Manzara değişti'); };
+$('#viewPick').onclick = async () => { const p = await A.pickView(); if (p) toast(T('Manzara değişti')); };
 $('#viewReset').onclick = () => A.cmd('set', { k: 'roomView', v: '' });
 function cycleStyle(dir) {
   const ids = LY_STYLES.map(s => s[0]), i = ids.indexOf(S.settings.lyricsStyle || 'lines');
@@ -755,15 +755,15 @@ let lastSettings = '';
 function onSettings() {
   const st = S.settings || {};
   $$('#rooms button').forEach(b => b.setAttribute('aria-pressed', (st.room || 'night') === b.dataset.r));
-  $('#bDay').innerHTML = st.roomDay ? ICONS.moon : ICONS.sun; $('#bDay').title = st.roomDay ? 'Geceye geç' : 'Gündüze geç';
+  $('#bDay').innerHTML = st.roomDay ? ICONS.moon : ICONS.sun; $('#bDay').title = T(st.roomDay ? 'Geceye geç' : 'Gündüze geç');
   $('#bWeather').setAttribute('aria-pressed', st.roomWeather !== false);
   $('#bWeather').innerHTML = (ROOMS[st.room || 'night'] || ROOMS.night).weather === 'snow' ? ICONS.snow : ICONS.rain;
   $('#swAuto').setAttribute('aria-checked', st.autoCollect !== false);
   $$('#qual button').forEach(b => b.setAttribute('aria-pressed', quality() === b.dataset.v));
   $$('#vinylMode button').forEach(b => b.setAttribute('aria-pressed', (st.roomVinyl || 'color') === b.dataset.v));
-  $('#viewName').textContent = st.roomView ? st.roomView.split(/[\\/]/).pop() : 'Odanın kendi manzarası';
+  $('#viewName').textContent = st.roomView ? st.roomView.split(/[\\/]/).pop() : T('Odanın kendi manzarası');
   $('#viewReset').hidden = !st.roomView;
-  $('#stName').textContent = (LY_STYLES.find(s => s[0] === (st.lyricsStyle || 'lines')) || [0, 'Akış'])[1];
+  $('#stName').textContent = T((LY_STYLES.find(s => s[0] === (st.lyricsStyle || 'lines')) || [0, 'Akış'])[1]);
   applyWallColor();
   const sig = [st.room, st.roomDay, st.roomQuality, st.roomView, st.roomVinyl].join('|');
   if (sig !== lastSettings) {
@@ -874,5 +874,5 @@ A.on('records', list => { syncRecords(list); });
   syncRecords(recs);
   onSettings();
   requestAnimationFrame(frame);
-  setTimeout(() => toast('İpucu: plağa tıkla, pikaba gitsin · E ile odayı düzenle · tabloya tıklayınca söz stili değişir'), 900);
+  setTimeout(() => toast(T('İpucu: plağa tıkla, pikaba gitsin · E ile odayı düzenle · tabloya tıklayınca söz stili değişir')), 900);
 })();

@@ -14,6 +14,7 @@ const path = require('path');
 const fs = require('fs');
 const { spawn, execFile } = require('child_process');
 const readline = require('readline');
+const { T, setLang } = require('./ui/i18n.js');
 
 const IS_WIN = process.platform === 'win32', IS_MAC = process.platform === 'darwin';
 if (!app.requestSingleInstanceLock()) { app.quit(); process.exit(0); }
@@ -27,6 +28,9 @@ function loadSettings() {
   try { Object.assign(settings, JSON.parse(fs.readFileSync(sPath(), 'utf8'))); } catch (e) {}
   // 0.8: widget artık varsayılan olarak hep üstte (Spotify mini oynatıcı gibi); eski kayıtlı ayarı bir kez güncelle
   if (!settings.widgetTopV2) { settings.widgetTop = true; settings.widgetTopV2 = true; }
+  // dil ilk açılışta bilgisayarın dilinden seçilir: Türkçeyse Türkçe, değilse İngilizce
+  if (settings.lang !== 'tr' && settings.lang !== 'en') settings.lang = /^tr/i.test((app.getPreferredSystemLanguages && app.getPreferredSystemLanguages()[0]) || app.getLocale()) ? 'tr' : 'en';
+  setLang(settings.lang);
 }
 function saveSettings() { try { fs.writeFileSync(sPath(), JSON.stringify(settings)); } catch (e) {} }
 
@@ -49,7 +53,7 @@ function mk(file, opts, query) {
     webPreferences: { preload: path.join(__dirname, 'preload.js'), contextIsolation: true, backgroundThrottling: !!opts.throttle, spellcheck: false },
     ...opts,
   });
-  w.loadFile(path.join(__dirname, 'ui', file), { query: query || {} });
+  w.loadFile(path.join(__dirname, 'ui', file), { query: { lang: settings.lang, ...query } });
   w.webContents.on('did-finish-load', () => { w.webContents.send('init', { ...state, settings, screen: screenInfo() }); if (isFrozenFor(w)) w.webContents.send('freeze', true); setTimeout(lowerPriority, 1500); });
   return w;
 }
@@ -96,11 +100,11 @@ function computeLite() {
   const cores = os.cpus().length, ramGB = os.totalmem() / 1073741824;
   const reasons = [];
   // ekran kartı bilgisi açılıştan kısa süre sonra gelir; o zamana kadar "yok" diye karar verme
-  if (gpuKnown && !comp.startsWith('enabled')) reasons.push('ekran kartı hızlandırması yok (' + comp + ')');
-  if (cores <= 4) reasons.push(cores + ' çekirdek');
+  if (gpuKnown && !comp.startsWith('enabled')) reasons.push(T('ekran kartı hızlandırması yok') + ' (' + comp + ')');
+  if (cores <= 4) reasons.push(cores + ' ' + T('çekirdek'));
   if (ramGB < 7) reasons.push(ramGB.toFixed(1) + ' GB RAM');
   // pencerelerden biri bu bilgisayarda sürekli takıldığını bildirdiyse (akıcılık bekçisi) hafif modda kal
-  if (settings.jankLite) reasons.push('takılma algılandı');
+  if (settings.jankLite) reasons.push(T('takılma algılandı'));
   liteReason = reasons.join(', ');
   const lite = settings.perf === 'lite' || (settings.perf !== 'full' && reasons.length > 0);
   settings.liteActive = lite; settings.liteReason = liteReason;
@@ -153,15 +157,15 @@ function makeTray() {
   tray = new Tray(img);
   tray.setToolTip('Ambiyans');
   const menu = () => Menu.buildFromTemplate([
-    { label: 'Ambiyans\'ı aç', click: showMain },
-    { label: 'Tam ekran', click: toggleFull },
-    { label: 'Plak odası', click: openRoom },
+    { label: T("Ambiyans'ı aç"), click: showMain },
+    { label: T('Tam ekran'), click: toggleFull },
+    { label: T('Plak odası'), click: openRoom },
     { type: 'separator' },
-    { label: 'Canlı duvar kağıdı', type: 'checkbox', checked: !!settings.liveWall, click: m => setLive(m.checked) },
+    { label: T('Canlı duvar kağıdı'), type: 'checkbox', checked: !!settings.liveWall, click: m => setLive(m.checked) },
     { label: 'Widget', type: 'checkbox', checked: !!settings.widget, click: m => ipcSet('widget', m.checked) },
-    { label: 'Üst bar', type: 'checkbox', checked: !!settings.island, click: m => ipcSet('island', m.checked) },
+    { label: T('Üst bar'), type: 'checkbox', checked: !!settings.island, click: m => ipcSet('island', m.checked) },
     { type: 'separator' },
-    { label: 'Çık', click: () => app.quit() },
+    { label: T('Çık'), click: () => app.quit() },
   ]);
   tray.on('click', showMain);
   tray.on('right-click', () => tray.popUpContextMenu(menu()));
@@ -169,7 +173,7 @@ function makeTray() {
 }
 function hintTray() {
   if (trayHinted || !tray || !IS_WIN) return; trayHinted = true;
-  try { tray.displayBalloon({ title: 'Ambiyans arka planda çalışıyor', content: 'Açmak için saatin yanındaki plak simgesine tıkla. Kapatmak için sağ tık > Çık.', iconType: 'info' }); } catch (e) {}
+  try { tray.displayBalloon({ title: T('Ambiyans arka planda çalışıyor'), content: T('Açmak için saatin yanındaki plak simgesine tıkla. Kapatmak için sağ tık > Çık.'), iconType: 'info' }); } catch (e) {}
 }
 
 function makeMain() {
@@ -524,7 +528,7 @@ function setLive(on) {
       runWall(['attach', wallHwnd], (err, out) => {
         log('wall ' + out + ' ' + (err || ''));
         if (!alive(w) || w !== wallW) return;
-        if (err) { w.destroy(); wallW = null; settings.liveWall = false; saveSettings(); bc('settings', settings); bc('toast', 'Canlı duvar kağıdı yerleştirilemedi'); return; }
+        if (err) { w.destroy(); wallW = null; settings.liveWall = false; saveSettings(); bc('settings', settings); bc('toast', T('Canlı duvar kağıdı yerleştirilemedi')); return; }
         w.showInactive(); w.webContents.send('wallIn');
       });
     });
@@ -542,7 +546,7 @@ function setIcons(hide, toast) {
   runWall(['icons', hide ? 'hide' : 'show'], (err, out) => {
     log('icons ' + out + ' ' + (err || ''));
     iconsHiddenByUs = hide && out === 'hidden';
-    if (toast) bc('toast', err || out === 'bulunamadi' ? 'Masaüstü simgelerine ulaşılamadı' : hide ? 'Masaüstü simgeleri gizlendi' : 'Masaüstü simgeleri gösteriliyor');
+    if (toast) bc('toast', T(err || out === 'bulunamadi' ? 'Masaüstü simgelerine ulaşılamadı' : hide ? 'Masaüstü simgeleri gizlendi' : 'Masaüstü simgeleri gösteriliyor'));
   });
 }
 
@@ -1170,11 +1174,11 @@ async function resolveSpotify(r, force) {
 }
 async function addRecordLink(url) {
   const m = String(url).match(/open\.spotify\.com\/(?:intl-[a-z]+\/)?(album|track|playlist)\/([A-Za-z0-9]+)/) || String(url).match(/spotify:(album|track|playlist):([A-Za-z0-9]+)/);
-  if (!m) throw new Error('Bu bir Spotify albüm, şarkı ya da çalma listesi linki değil');
+  if (!m) throw new Error(T('Bu bir Spotify albüm, şarkı ya da çalma listesi linki değil'));
   const [, type, id] = m, uri = `spotify:${type}:${id}`, page = `https://open.spotify.com/${type}/${id}`;
   if (records.some(r => r.uri === uri)) return { dup: true };
   const o = await getJsonRetry('https://open.spotify.com/oembed?url=' + encodeURIComponent(page)).catch(() => null);
-  if (!o) throw new Error('Spotify bu linki bulamadı');
+  if (!o) throw new Error(T('Spotify bu linki bulamadı'));
   let cover = '', artist = '';
   if (o.thumbnail_url) { try { const r = await fetch(o.thumbnail_url, UA); if (r.ok) cover = thumb256(Buffer.from(await r.arrayBuffer())); } catch (e) {} }
   // sanatçı adı sayfanın açıklamasında: "Sanatçı · Albüm · 2020 · 24 şarkı"
@@ -1183,7 +1187,7 @@ async function addRecordLink(url) {
     const d = (h.match(/<meta property="og:description" content="([^"]+)"/) || [])[1];
     if (d) artist = d.split(' · ')[0].replace(/&amp;/g, '&').replace(/&#x27;|&#39;/g, "'");
   } catch (e) {}
-  const label = { album: '', track: 'Şarkı', playlist: 'Çalma listesi' }[type];
+  const label = { album: '', track: T('Şarkı'), playlist: T('Çalma listesi') }[type];
   records.unshift({ id: 'l' + id, key: 'uri:' + uri, title: o.title || 'Spotify', artist: artist || label, cover, src: 'link', uri, type, added: Date.now() });
   log('linkle eklendi: ' + (o.title || uri));
   saveRecords(); sendRecords();
@@ -1239,7 +1243,7 @@ ipcMain.handle('records:remove', (e, id) => { records = records.filter(r => r.id
 ipcMain.handle('records:play', (e, id) => playRecord(id));
 ipcMain.handle('records:update', (e, id, patch) => { const r = records.find(x => x.id === id); if (!r) return false; for (const k of ['vinyl']) if (k in patch) r[k] = patch[k]; saveRecords(); sendRecords(); return true; });
 ipcMain.handle('room:pickView', async () => {
-  const res = await dialog.showOpenDialog(alive(roomW) ? roomW : undefined, { title: 'Pencere manzarası seç', properties: ['openFile'], filters: [{ name: 'Görsel ya da video', extensions: ['jpg', 'jpeg', 'png', 'webp', 'mp4', 'webm', 'mov', 'gif'] }] });
+  const res = await dialog.showOpenDialog(alive(roomW) ? roomW : undefined, { title: T('Pencere manzarası seç'), properties: ['openFile'], filters: [{ name: T('Görsel ya da video'), extensions: ['jpg', 'jpeg', 'png', 'webp', 'mp4', 'webm', 'mov', 'gif'] }] });
   if (res.canceled || !res.filePaths[0]) return '';
   ipcSet('roomView', res.filePaths[0]); return res.filePaths[0];
 });
@@ -1260,7 +1264,7 @@ function ipcSet(k, v) {
   if (k === 'liveWall') { setLive(!!v); if (v) closeFull(); return; }
   // performans elle değiştirilirse takılma kaydı sıfırlanır (kullanıcının seçimi her zaman önce gelir)
   if (k === 'perf') delete settings.jankLite;
-  settings[k] = v; saveSettings(); bc('settings', settings);
+  settings[k] = v; if (k === 'lang') { setLang(v); computeLite(); } saveSettings(); bc('settings', settings);
   if (k === 'perf') { computeLite(); bc('settings', settings); }
   if (k === 'island') { if (v) makeIsland(); else if (alive(islandW)) islandW.destroy(); }
   if (k === 'hideIcons') setIcons(!!v, true);
@@ -1314,7 +1318,7 @@ ipcMain.on('cmd', (e, c, a) => {
       // bir pencere sürekli takıldığını bildirdi: performans "Otomatik"se hafif moda geç ve bunu hatırla
       if (settings.perf === 'auto' && !settings.liteActive) {
         settings.jankLite = true; computeLite(); saveSettings(); bc('settings', settings);
-        bc('toast', 'Akıcılık için hafif moda geçildi (Ayarlar → Performans)');
+        bc('toast', T('Akıcılık için hafif moda geçildi (Ayarlar → Performans)'));
       }
       break;
   }

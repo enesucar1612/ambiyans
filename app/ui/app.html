@@ -121,6 +121,7 @@ main { position: relative; z-index: 1; flex: 1; min-height: 0; display: grid; gr
         <div class="row"><span class="lb">Arka plan</span><span class="seg" id="bgm"><button data-v="soft">Yumuşak</button><button data-v="vivid">Belirgin</button></span></div>
         <div class="row"><span class="lb">Hareketli kapak<small>Apple Music'te hareketli kapağı olan albümlerde</small></span><button class="sw" role="switch" data-k="motionCover" aria-label="Hareketli kapak"></button></div>
         <div class="row"><span class="lb">Kapak</span><span class="seg" id="lay"><button data-v="side">Solda</button><button data-v="center">Ortada</button></span></div>
+        <div class="row"><span class="lb">Dil</span><span class="seg" id="lang"><button data-v="tr" lang="tr">Türkçe</button><button data-v="en" lang="en">English</button></span></div>
       </div>
       <details class="more">
         <summary>Diğer ayarlar</summary>
@@ -139,12 +140,13 @@ main { position: relative; z-index: 1; flex: 1; min-height: 0; display: grid; gr
   </section>
 </main>
 <div class="toast" id="toast" role="status"></div>
+<script src="i18n.js"></script>
 <script src="shared.js"></script>
 <script>
 {
   $('#bMin').innerHTML = ICON.min; $('#bX').innerHTML = ICON.x;
   $$('[data-i]').forEach(e => e.innerHTML = ICON[e.dataset.i]);
-  if (navigator.userAgent.includes('Mac')) $('.keys').textContent = $('.keys').textContent.replace('Ctrl+Alt+F', '⌘⌥F');
+  const KEYS = $('.keys').textContent, MAC = navigator.userAgent.includes('Mac');
   $('#bMin').onclick = () => A.cmd('min'); $('#bX').onclick = () => A.cmd('quit');
   bindCommon(); volWheel($('.np'));
   const ly = new Lyrics($('#ly'));
@@ -157,11 +159,12 @@ main { position: relative; z-index: 1; flex: 1; min-height: 0; display: grid; gr
     $('#bHome').hidden = !(S.settings.island && S.settings.islandPos);
     $$('.sw[data-k]').forEach(b => b.setAttribute('aria-checked', !!S.settings[b.dataset.k]));
     $$('.tile[data-k]').forEach(b => b.setAttribute('aria-pressed', !!S.settings[b.dataset.k]));
-    const st = LY_STYLES.find(x => x[0] === (S.settings.lyricsStyle || 'lines')) || LY_STYLES[0]; $('#stName').textContent = st[1];
-    const ft = curFont(); $('#ftName').textContent = ft[1]; $('#ftName').style.fontFamily = ft[2] ? ft[2] + ', var(--font)' : ''; $('#ftName').style.fontWeight = ft[3];
+    const st = LY_STYLES.find(x => x[0] === (S.settings.lyricsStyle || 'lines')) || LY_STYLES[0]; $('#stName').textContent = T(st[1]); $('.keys').textContent = MAC ? T(KEYS).replace('Ctrl+Alt+F', '⌘⌥F') : T(KEYS);
+    const ft = curFont(); $('#ftName').textContent = T(ft[1]); $('#ftName').style.fontFamily = ft[2] ? ft[2] + ', var(--font)' : ''; $('#ftName').style.fontWeight = ft[3];
     $$('#lay button').forEach(b => b.setAttribute('aria-pressed', (S.settings.fullLayout || 'side') === b.dataset.v));
     $$('#perf button').forEach(b => b.setAttribute('aria-pressed', (S.settings.perf || 'auto') === b.dataset.v));
-    $('#perfNote').textContent = (S.settings.liteActive ? 'Şu an hafif mod' : 'Şu an tam görsellik') + (S.settings.perf === 'auto' && S.settings.liteReason ? ' · ' + S.settings.liteReason : '');
+    $('#perfNote').textContent = T(S.settings.liteActive ? 'Şu an hafif mod' : 'Şu an tam görsellik') + (S.settings.perf === 'auto' && S.settings.liteReason ? ' · ' + S.settings.liteReason : '');
+    $$('#lang button').forEach(b => b.setAttribute('aria-pressed', (S.settings.lang || 'tr') === b.dataset.v));
     $$('#bgm button').forEach(b => b.setAttribute('aria-pressed', (S.settings.bgMode || 'soft') === b.dataset.v));
   };
   $$('.sw[data-k], .tile[data-k]').forEach(b => b.onclick = () => A.cmd('set', { k: b.dataset.k, v: !S.settings[b.dataset.k] }));
@@ -170,26 +173,27 @@ main { position: relative; z-index: 1; flex: 1; min-height: 0; display: grid; gr
   const stepFont = d => { const k = Math.max(0, FONTS.indexOf(curFont())); A.cmd('set', { k: 'lyricsFont', v: FONTS[(k + d + FONTS.length) % FONTS.length][0] }); };
   $('#ftPrev').onclick = () => stepFont(-1); $('#ftNext').onclick = () => stepFont(1);
   $('#lay').onclick = e => { const b = e.target.closest('button'); if (b) A.cmd('set', { k: 'fullLayout', v: b.dataset.v }); };
+  $('#lang').onclick = e => { const b = e.target.closest('button'); if (b) A.cmd('set', { k: 'lang', v: b.dataset.v }); };
   $('#bgm').onclick = e => { const b = e.target.closest('button'); if (b) A.cmd('set', { k: 'bgMode', v: b.dataset.v }); };
   const status = () => {
     const app = S.track && S.track.app || '';
-    $('#st').textContent = !S.track ? 'Müzik bekleniyor' : (/spotify/i.test(app) ? 'Spotify' : 'Medya') + (isPlaying() ? ' · çalıyor' : ' · duraklatıldı');
+    $('#st').textContent = !S.track ? T('Müzik bekleniyor') : (/spotify/i.test(app) ? 'Spotify' : T('Medya')) + ' · ' + T(isPlaying() ? 'çalıyor' : 'duraklatıldı');
   };
   onUpdate(() => { syncSettings(); status(); });
   let tt; A.on('toast', m => { const t = $('#toast'); t.textContent = m; t.classList.add('on'); clearTimeout(tt); tt = setTimeout(() => t.classList.remove('on'), 2600); });
   $('#bQuit').onclick = () => A.cmd('exit');
   $('#perf').onclick = e => { const b = e.target.closest('button'); if (b) A.cmd('set', { k: 'perf', v: b.dataset.v }); };
-  $('#bReport').onclick = async () => { const b = $('#bReport'); try { await A.report(); b.textContent = 'Kopyalandı'; } catch (e) { b.textContent = 'Hata'; } setTimeout(() => b.textContent = 'Kopyala', 2200); };
+  $('#bReport').onclick = async () => { const b = $('#bReport'); try { await A.report(); b.textContent = T('Kopyalandı'); } catch (e) { b.textContent = T('Hata'); } setTimeout(() => b.textContent = T('Kopyala'), 2200); };
   $('#bX').title = 'Kapat (arka planda çalışmaya devam eder)';
   $('#bRestore').onclick = async () => {
     const b = $('#bRestore'); b.textContent = '…';
-    try { await A.restoreWall(); b.textContent = 'Geri alındı'; } catch (e) { b.textContent = 'Hata'; }
-    setTimeout(() => b.textContent = 'Geri al', 2000);
+    try { await A.restoreWall(); b.textContent = T('Geri alındı'); } catch (e) { b.textContent = T('Hata'); }
+    setTimeout(() => b.textContent = T('Geri al'), 2000);
   };
   $('#bStatic').onclick = async () => {
     const b = $('#bStatic'); b.textContent = '…';
-    try { await A.staticWall(await makeWallpaper()); b.textContent = 'Uygulandı'; } catch (e) { b.textContent = 'Hata'; }
-    setTimeout(() => b.textContent = 'Uygula', 2000);
+    try { await A.staticWall(await makeWallpaper()); b.textContent = T('Uygulandı'); } catch (e) { b.textContent = T('Hata'); }
+    setTimeout(() => b.textContent = T('Uygula'), 2000);
   };
   async function makeWallpaper() {
     const W = (S.screen && S.screen.w) || 1920, H = (S.screen && S.screen.h) || 1080;

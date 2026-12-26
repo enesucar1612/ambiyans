@@ -113,14 +113,14 @@ function drawLines(i, t, opts = {}) {
 }
 function drawBig(i, t) {
   const c = col(); if (!S.lyrics || !S.lyrics[i]) return drawLines(i, t);
-  const { ws, wi } = wordAt(t, i); const w = (ws[wi] || '♪').toUpperCase();
+  const { ws, wi } = wordAt(t, i); const w = (ws[wi] || '♪').toLocaleUpperCase(lyLang());
   ctx.textAlign = 'center'; let s = 190; ctx.font = `${Wt(900)} ${s}px ${F()}`;
   while (ctx.measureText(w).width > W - 120 && s > 50) { s -= 10; ctx.font = `${Wt(900)} ${s}px ${F()}`; }
   ctx.fillStyle = c.hl; ctx.fillText(w, W / 2, H / 2 + s * .32);
   ctx.font = `${Wt(600)} 28px ${F()}`; ctx.fillStyle = 'rgba(255,255,255,.5)'; ctx.fillText(lineAt(i).slice(0, 70), W / 2, H / 2 + s * .32 + 70);
 }
 function drawPoster(i) {
-  const c = col(), cur = (lineAt(i) || '♪').toUpperCase();
+  const c = col(), cur = (lineAt(i) || '♪').toLocaleUpperCase(lyLang());
   ctx.textAlign = 'left';
   const { lines, size } = wrap(cur, W - 128, 96, 900, null, 4);
   let y = 110 + size * .8; ctx.fillStyle = c.hl;
@@ -201,7 +201,7 @@ export function updatePainting(dt, g) {
   if (key === last && !dirty && !(anim && acc > 1 / FPS)) return;
   acc = 0; last = key; dirty = false;
   ctx.drawImage(bg, 0, 0);
-  if (!S.track) { ctx.textAlign = 'center'; ctx.font = `${Wt(700)} 44px ${F()}`; ctx.fillStyle = 'rgba(255,255,255,.6)'; ctx.fillText('Müzik çalmıyor', W / 2, H / 2); }
+  if (!S.track) { ctx.textAlign = 'center'; ctx.font = `${Wt(700)} 44px ${F()}`; ctx.fillStyle = 'rgba(255,255,255,.6)'; ctx.fillText(T('Müzik çalmıyor'), W / 2, H / 2); }
   else if (!S.lyrics || !S.lyrics.length) {
     ctx.textAlign = 'left'; const { lines, size } = wrap(S.track.title, W - 128, 92, 900, null, 2);
     let y = 230; ctx.fillStyle = col().hl; lines.forEach(l => { ctx.font = `${Wt(900)} ${size}px ${F()}`; ctx.fillText(l, 64, y); y += size; });

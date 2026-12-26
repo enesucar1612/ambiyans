@@ -159,11 +159,12 @@ button { cursor: pointer; }
   <div class="osd" id="osd" role="status"><span data-vol></span><em></em></div>
   <div class="crn" aria-hidden="true"></div><div class="rim" aria-hidden="true"></div>
 </div>
+<script src="i18n.js"></script>
 <script src="shared.js"></script>
 <script>
 {
   bindCommon();
-  let ot; volSay = () => { const o = $('#osd'); o.querySelector('em').textContent = '%' + Math.round((S.vol.m ? 0 : S.vol.v) * 100); o.classList.add('on'); clearTimeout(ot); ot = setTimeout(() => o.classList.remove('on'), 1100); };
+  let ot; volSay = () => { const o = $('#osd'); o.querySelector('em').textContent = PC(Math.round((S.vol.m ? 0 : S.vol.v) * 100)); o.classList.add('on'); clearTimeout(ot); ot = setTimeout(() => o.classList.remove('on'), 1100); };
   volWheel($('#wg'));
   $('#bSize').innerHTML = '<svg viewBox="0 0 24 24"><path d="M4 4h7v2H6v5H4zm16 16h-7v-2h5v-5h2z"/></svg>';
   $('.tools [data-act=full]').innerHTML = ICON.full; $('#bHide').innerHTML = ICON.x;

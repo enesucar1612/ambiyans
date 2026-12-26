@@ -96,6 +96,7 @@ body { background: #000; }
   </div>
   <div class="r3"><button id="sl" aria-label="Sola kaydır">‹</button><div class="row3" id="styles" aria-label="Söz stili ve arka plan"></div><button id="sr" aria-label="Sağa kaydır">›</button></div>
 </div>
+<script src="i18n.js"></script>
 <script src="shared.js"></script>
 <script>
 {
@@ -139,7 +140,7 @@ body { background: #000; }
     $('#ly').classList.toggle('center', center);
     $('#bLay').setAttribute('aria-pressed', center);
     $('#bWall').setAttribute('aria-pressed', !!S.settings.liveWall);
-    $('#bWall').title = S.settings.liveWall ? 'Canlı duvar kağıdını kapat (W)' : 'Canlı duvar kağıdı yap (W)';
+    $('#bWall').title = T(S.settings.liveWall ? 'Canlı duvar kağıdını kapat (W)' : 'Canlı duvar kağıdı yap (W)');
     $$('#styles [data-st]').forEach(b => { const on = (S.settings.lyricsStyle || 'lines') === b.dataset.st; b.setAttribute('aria-pressed', on); if (on && prevSt !== (S.settings.lyricsStyle || 'lines')) { const r = $('#styles'); if (b.offsetLeft < r.scrollLeft || b.offsetLeft + b.offsetWidth > r.scrollLeft + r.clientWidth) r.scrollLeft = b.offsetLeft - r.clientWidth / 2 + b.offsetWidth / 2; } });
     $$('#styles [data-bg]').forEach(b => b.setAttribute('aria-pressed', (S.settings.bgMode || 'soft') === b.dataset.bg));
     $('#bLy').setAttribute('aria-pressed', !!S.settings.fullLyrics);
@@ -152,9 +153,9 @@ body { background: #000; }
     sync();
     if (!Object.keys(S.settings).length) return;      // ayarlar gelmeden bildirim gösterme
     const st = S.settings.lyricsStyle || 'lines', bg = S.settings.bgMode || 'soft';
-    if (prevSt && st !== prevSt) flash('Söz stili: ' + (LY_STYLES.find(x => x[0] === st) || [, st])[1]);
-    if (prevBg && bg !== prevBg) flash(bg === 'vivid' ? 'Belirgin arka plan' : 'Yumuşak arka plan');
-    const fk = curFont(); if (prevFt && fk[0] !== prevFt) flash('Yazı tipi: ' + fk[1]);
+    if (prevSt && st !== prevSt) flash(T('Söz stili') + ': ' + T((LY_STYLES.find(x => x[0] === st) || [, st])[1]));
+    if (prevBg && bg !== prevBg) flash(T(bg === 'vivid' ? 'Belirgin arka plan' : 'Yumuşak arka plan'));
+    const fk = curFont(); if (prevFt && fk[0] !== prevFt) flash(T('Yazı tipi') + ': ' + T(fk[1]));
     prevSt = st; prevBg = bg; prevFt = fk[0];
   });
   // yüksek çözünürlüklü kapak: aynı şarkı için gelirse büyük kapakta onu kullan (boyut değişmez, sadece netlik artar)
@@ -180,7 +181,7 @@ body { background: #000; }
     if (fresh) { ++seq; clearTimeout(waitT); waitT = setTimeout(() => { if (bigKey === key && S.track && !S.track.hi && S.track.art) showBig(S.track.art); }, 900); }
   });
   if (mode === 'full') {
-    volSay = () => flash(S.vol.m || !S.vol.v ? 'Ses kapalı' : 'Ses %' + Math.round(S.vol.v * 100));
+    volSay = () => flash(S.vol.m || !S.vol.v ? T('Ses kapalı') : T('Ses') + ' ' + PC(Math.round(S.vol.v * 100)));
     volWheel(document.body, '#styles');
     let ht, overHud = false;
     const poke = () => { document.body.classList.add('show'); document.body.classList.remove('hide-cursor'); clearTimeout(ht); ht = setTimeout(() => { if (overHud) return; document.body.classList.replace('show', 'hide-cursor') || document.body.classList.add('hide-cursor'); }, 2500); };

@@ -263,8 +263,8 @@ function applyTrack() {
     for (const k of ['--art', '--blur', '--blurg', '--blurv', '--blurvg']) setVar(k, g);
     prepareFxPlain();
   }
-  $$('[data-f=t]').forEach(e => e.textContent = t ? t.title : 'Müzik çalmıyor');
-  $$('[data-f=a]').forEach(e => e.textContent = t ? t.artist : "Spotify'da bir şarkı aç");
+  $$('[data-f=t]').forEach(e => e.textContent = t ? t.title : T('Müzik çalmıyor'));
+  $$('[data-f=a]').forEach(e => e.textContent = t ? t.artist : T("Spotify'da bir şarkı aç"));
   applyColors();
 }
 
@@ -292,6 +292,9 @@ const LY_STYLES = [
   ['neon', 'Neon'], ['breath', 'Nefes'], ['shatter', 'Kırılma'], ['glitch', 'Glitch'],
   ['wave', 'Dalga'], ['grad', 'Gradyan'], ['stack', 'Yığın'],
 ];
+// büyük harfe çevirirken: Türkçe şarkıda i → İ, öbürlerinde i → I (arayüzün diliyle ilgisi yok)
+let lyL = null, lyG = 'en';
+const lyLang = () => { if (lyL !== S.lyrics) { lyL = S.lyrics; lyG = (lyL || []).some(l => /[ğĞşŞıİ]/.test(l.text)) ? 'tr' : 'en'; } return lyG; };
 const lyInstances = [];
 const relayout = () => lyInstances.forEach(l => { l.key = ''; l.placed = false; });
 addEventListener('resize', relayout);
@@ -321,8 +324,9 @@ class Lyrics {
     const el = this.el, L = S.lyrics;
     this.data = L; this.key = ''; this.line = -2; this.box = null; this.placed = false; el.innerHTML = '';
     if (!S.track) return;
-    if (L === null) { el.append(mkEl('div', 'msg', 'Sözler aranıyor…')); return; }
-    if (!L.length) { el.append(mkEl('div', 'msg', 'Bu şarkı için söz bulunamadı')); return; }
+    el.lang = lyLang();
+    if (L === null) { el.append(mkEl('div', 'msg', T('Sözler aranıyor…'))); return; }
+    if (!L.length) { el.append(mkEl('div', 'msg', T('Bu şarkı için söz bulunamadı'))); return; }
     if (L[0].est) el.append(mkEl('div', 'est', 'Zamanlama tahmini'));
     const st = this.style;
     if (st === 'lines') {
@@ -507,8 +511,8 @@ function volDraw() {
   const p = o.m ? 0 : o.v, pc = Math.round(p * 100), lv = p === 0 ? 0 : p < .5 ? 1 : 2;
   $$('[data-vol]').forEach(e => {
     e.dataset.lv = lv; e.style.setProperty('--v', p);
-    const s = e.querySelector('.vs'); s.setAttribute('aria-valuenow', pc); s.setAttribute('aria-valuetext', '%' + pc); s.title = 'Ses %' + pc;
-    const b = e.querySelector('.vb'); b.title = lv ? 'Sesi kapat' : 'Sesi aç'; b.setAttribute('aria-label', b.title);
+    const s = e.querySelector('.vs'); s.setAttribute('aria-valuenow', pc); s.setAttribute('aria-valuetext', PC(pc)); s.title = T('Ses') + ' ' + PC(pc);
+    const b = e.querySelector('.vb'); b.title = T(lv ? 'Sesi kapat' : 'Sesi aç'); b.setAttribute('aria-label', b.title);
   });
 }
 function bindVol() {
@@ -611,7 +615,13 @@ function applyFont() {
   else { r.style.removeProperty('--lyf'); r.style.removeProperty('--lysyn'); r.style.removeProperty('--lyadj'); }
   r.dataset.font = f[0];
 }
-A.on('init', d => { Object.assign(S, d); applyFont(); applyTrack(); emit('all'); });
+// dil: ayardan gelir; değişince hazır yazılar çevrilir, kodla yazılanlar yeniden basılır
+let langNow = null;
+function useLang(first) {
+  const l = setLang(S.settings.lang); if (l === langNow) return; langNow = l; trDom();
+  if (!first) { applyTrack(); volDraw(); relayout(); }
+}
+A.on('init', d => { Object.assign(S, d); useLang(true); applyFont(); applyTrack(); emit('all'); });
 // yazı tipi dosyası sonradan yüklenirse söz satırlarının yerleşimi yeniden hesaplansın (satırlar üst üste binmesin)
 if (document.fonts) document.fonts.addEventListener('loadingdone', () => { try { relayout(); } catch (e) {} });
 /* ---------- hareketli kapak ----------
@@ -644,6 +654,6 @@ A.on('freeze', () => setTimeout(motionRun, 0));
 A.on('track', t => { S.track = t; applyTrack(); emit('track'); });
 A.on('pos', p => { S.pos = p; applyColors(); emit('pos'); });
 A.on('lyrics', l => { S.lyrics = l; emit('lyrics'); });
-const syncIconBtns = () => $$('[data-act=icons]').forEach(b => { b.innerHTML = S.settings.hideIcons ? ICON.eye : ICON.eyeoff; b.title = S.settings.hideIcons ? 'Masaüstü simgelerini göster' : 'Masaüstü simgelerini gizle'; b.setAttribute('aria-pressed', !!S.settings.hideIcons); });
+const syncIconBtns = () => $$('[data-act=icons]').forEach(b => { b.innerHTML = S.settings.hideIcons ? ICON.eye : ICON.eyeoff; b.title = T(S.settings.hideIcons ? 'Masaüstü simgelerini göster' : 'Masaüstü simgelerini gizle'); b.setAttribute('aria-pressed', !!S.settings.hideIcons); });
 onUpdate(syncIconBtns);
-A.on('settings', s => { const fc = (S.settings && S.settings.lyricsFont) !== s.lyricsFont; S.settings = s; if (fc) applyFont(); applyColors(); emit('settings'); setTimeout(relayout, fc ? 60 : 950); });
+A.on('settings', s => { const fc = (S.settings && S.settings.lyricsFont) !== s.lyricsFont; S.settings = s; useLang(); if (fc) applyFont(); applyColors(); emit('settings'); setTimeout(relayout, fc ? 60 : 950); });
