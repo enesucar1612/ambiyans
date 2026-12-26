@@ -2,7 +2,7 @@
   "name": "ambiyans-dev",
   "version": "0.14.0",
   "private": true,
-  "description": "Çalan şarkıya göre renk alan masaüstü müzik ambiyans uygulaması",
+  "description": "Desktop music companion that changes with the song you are playing",
   "author": "Enes Uçar",
   "repository": "github:enesucar1612/ambiyans",
   "scripts": {
