@@ -6,7 +6,8 @@
 <link rel="stylesheet" href="base.css">
 <style>
 body { display: flex; flex-direction: column; --w: clamp(150px, calc(46vh - 88px), 340px); }
-.fx::after { background: linear-gradient(rgb(0 0 0 / .2), rgb(0 0 0 / .5)); }
+:root .fx.fx::after { background: linear-gradient(rgb(0 0 0 / .34), rgb(0 0 0 / .58) 55%, rgb(0 0 0 / .66)); z-index: 2; }
+.hd, .top, .sg, .pb { text-shadow: 0 1px 10px rgb(0 0 0 / .35); } .box.glass, .pb.glass, .gir.glass, .sets.glass, nav.glass { background-color: rgb(0 0 0 / .2); }
 .top { position: relative; z-index: 6; height: 40px; flex: none; display: flex; align-items: center; padding: 0 4px 0 14px; -webkit-app-region: drag; }
 .top .nm { font-weight: 700; font-size: 13px; display: flex; align-items: center; gap: 8px; margin-right: auto; }
 .top .nm i { width: 20px; height: 20px; background: center/100% 100%; } .playing .top .nm i { animation: spin 4s linear infinite; }
@@ -31,6 +32,8 @@ nav input { flex: 1; border: 0; outline: 0; background: none; color: inherit; fo
 nav input::-webkit-search-cancel-button { filter: invert(1); opacity: .7; }
 
 /* kapak akışı */
+.cv .rm { position: absolute; right: 10px; top: 10px; width: 32px; height: 32px; border-radius: 50%; background: rgb(0 0 0 / .55); display: grid; place-items: center; opacity: 0; transition: opacity .2s; } .cv .rm svg { position: static; width: 15px; height: 15px; fill: #fff; } .cv.mid:hover .rm { opacity: 1; }
+nav > .con { background: var(--c1); color: var(--on); } nav > .con:hover { background: var(--c1); filter: brightness(1.08); } body:not(.bagli) nav :is([data-src=lists], [data-src=albums]), .bagli nav .con { display: none; }
 .view { display: none; flex: 1; min-height: 0; width: 100%; flex-direction: column; align-items: center; }
 .s-akis #vA, .s-ara #vS, .s-gir #vG { display: flex; }
 .stage { position: relative; flex: none; width: 100%; height: calc(var(--w) + 34px); margin-top: 12px; perspective: 1150px; touch-action: none; cursor: grab; }
@@ -85,7 +88,8 @@ nav input::-webkit-search-cancel-button { filter: invert(1); opacity: .7; }
 #vG { justify-content: center; } .gir { width: min(620px, 100%); max-height: 100%; overflow-y: auto; padding: 26px 28px 24px; }
 .gir h1 { margin: 0 0 6px; font-size: 26px; font-weight: 800; letter-spacing: -.02em; } .gir > p { margin: 0 0 16px; opacity: .84; font-size: 14px; }
 .gir ol { margin: 0; padding: 0; list-style: none; counter-reset: a; display: grid; gap: 14px; } .gir li { position: relative; counter-increment: a; padding-left: 40px; font-size: 14px; line-height: 1.5; } .gir li::before { content: counter(a); position: absolute; left: 0; top: 0; width: 27px; height: 27px; border-radius: 50%; background: rgb(255 255 255 / .17); display: grid; place-items: center; font-weight: 700; font-size: 13px; }
-.gir .ln { display: flex; gap: 8px; margin-top: 8px; } .gir code, .gir input { flex: 1; height: 38px; padding: 0 13px; border: 0; border-radius: 11px; background: rgb(0 0 0 / .32); color: inherit; font: 13px/38px 'JetBrains Mono', Consolas, monospace; user-select: text; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; } .gir input:focus-visible { outline: 2px solid var(--hl); } .gir input::placeholder { color: rgb(255 255 255 / .6); }
+.gir { position: relative; } .gx { position: absolute; right: 16px; top: 16px; width: 34px; height: 34px; border-radius: 50%; display: grid; place-items: center; } .gx:hover { background: rgb(255 255 255 / .16); } .gx svg { width: 17px; height: 17px; fill: currentColor; }
+.gir .ln { display: flex; align-items: center; gap: 8px; margin-top: 8px; } .gir .ln b { width: 112px; flex: none; font-size: 13px; font-weight: 600; } .gir .nt + .nt { margin-top: 6px; } .gir input.ok { outline: 2px solid var(--hl); } .gir code, .gir input { flex: 1; height: 38px; padding: 0 13px; border: 0; border-radius: 11px; background: rgb(0 0 0 / .32); color: inherit; font: 13px/38px 'JetBrains Mono', Consolas, monospace; user-select: text; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; } .gir input:focus-visible { outline: 2px solid var(--hl); } .gir input::placeholder { color: rgb(255 255 255 / .6); }
 .gir .er { margin: 12px 0 0 40px; color: #ffb0a8; font-size: 13.5px; } .gir .er:empty { display: none; } .gir .nt { margin: 16px 0 0; font-size: 12.5px; opacity: .74; }
 .toast { position: fixed; left: 50%; bottom: 92px; transform: translate(-50%, 20px); opacity: 0; z-index: 9; padding: 9px 15px; border-radius: 99px; background: rgb(0 0 0 / .82); font-size: 13px; transition: .3s; pointer-events: none; } .toast.on { opacity: 1; transform: translate(-50%, 0); }
 @media (max-height: 680px) { .hd h1 { font-size: 26px; } .hd { height: 62px; } }
@@ -101,8 +105,9 @@ nav input::-webkit-search-cancel-button { filter: invert(1); opacity: .7; }
 </header>
 <main>
   <nav class="glass pill" id="nav" hidden>
-    <button data-src="lists" aria-pressed="true">Listeler</button><button data-src="albums" aria-pressed="false">Albümler</button>
+    <button data-src="lists" aria-pressed="true">Listeler</button><button data-src="albums" aria-pressed="false">Albümler</button><button data-src="mine" aria-pressed="false">Dinlediklerim</button>
     <label><svg viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><path d="M20 20l-4-4"/></svg><input id="q" type="search" placeholder="Şarkı, albüm ara" aria-label="Ara" autocomplete="off"></label>
+    <button class="con" id="bCon">Spotify'ını bağla</button>
   </nav>
   <section class="view" id="vA">
     <div class="stage" id="stage"></div>
@@ -115,14 +120,19 @@ nav input::-webkit-search-cancel-button { filter: invert(1); opacity: .7; }
   </section>
   <section class="view" id="vG">
     <div class="glass gir">
+      <button class="gx" id="gX" aria-label="Kapat"></button>
       <h1>Spotify'ını bağla</h1>
-      <p>Listelerini görmek ve şarkı aramak için bir kez yapman yeterli. Spotify Premium gerekir.</p>
+      <p>Bütün listelerin gelsin ve şarkı arayabilesin diye. Bir kez yapman yeterli, Spotify Premium gerekir.</p>
       <ol>
-        <li>Spotify geliştirici sayfasını aç, giriş yap ve "Create app" düğmesine bas. Ad ve açıklamaya istediğini yaz, "Web API" kutusunu işaretle.<div class="ln"><button class="btn" id="gDash">Sayfayı aç</button></div></li>
-        <li>"Redirect URIs" kutusuna bu adresi yapıştır, "Add" de ve kaydet.<div class="ln"><code id="gUri" data-f="uri"></code><button class="btn" id="gCopy">Kopyala</button></div></li>
-        <li>Açılan sayfadaki "Client ID" yazısını kopyalayıp buraya yapıştır.<div class="ln"><input id="gId" placeholder="Client ID" aria-label="Client ID" spellcheck="false" autocomplete="off"><button class="btn main" id="gGo">Bağlan</button></div></li>
+        <li>Spotify'ın sayfasını aç, giriş yap ve "Create app" düğmesine bas.<div class="ln"><button class="btn main" id="gDash">Sayfayı aç</button></div></li>
+        <li>Oradaki kutuları bunlarla doldur. "Web API" kutusunu işaretle, adresi yapıştırınca "Add" düğmesine bas ve kaydet.
+          <div class="ln"><b>App name</b><code data-f="c">Ambiyans</code><button class="btn" data-cp>Kopyala</button></div>
+          <div class="ln"><b>App description</b><code data-f="c">Shows my playlists and controls playback</code><button class="btn" data-cp>Kopyala</button></div>
+          <div class="ln"><b>Redirect URIs</b><code id="gUri" data-f="uri"></code><button class="btn" data-cp>Kopyala</button></div></li>
+        <li>Açılan sayfadaki "Client ID" yazısını kopyala ve buraya dön, kutu kendiliğinden dolar.<div class="ln"><input id="gId" placeholder="Client ID" aria-label="Client ID" spellcheck="false" autocomplete="off"><button class="btn main" id="gGo">Bağlan</button></div></li>
       </ol>
       <div class="er" id="gEr" role="alert" data-f="er"></div>
+      <p class="nt">Bir arkadaşın seni kendi uygulamasına eklediyse ilk iki adımı atla, onun Client ID'sini yapıştır.</p>
       <p class="nt">Şifreni yalnızca Spotify'ın kendi sayfasına yazarsın, Ambiyans görmez. Bağlantı bilgisi bu bilgisayarda şifreli saklanır.</p>
     </div>
   </section>

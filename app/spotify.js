@@ -105,6 +105,8 @@ module.exports = function ({ file, fetch, shell, safeStorage, log, changed, mini
       const g = k => ((j[k] && j[k].items) || []).filter(Boolean);
       return { tracks: g('tracks').map(x => track(x)).filter(Boolean), sets: [...g('albums').map(album), ...g('playlists').map(list)] };
     },
+    // adı ve sanatçısı bilinen albümün Spotify adresi
+    album: async ({ t, a }) => (((await api('/search?' + new URLSearchParams({ q: `album:${t} artist:${a}`, type: 'album', limit: '5' }))) || {}).albums || { items: [] }).items.filter(Boolean).map(album),
     play: b => play(b),
     queue: async uri => { await onDevice(d => api('/me/player/queue?uri=' + encodeURIComponent(uri) + (d ? '&device_id=' + d : ''), { method: 'POST' })); return true; },
   };

@@ -1120,6 +1120,7 @@ function doCollect(tr) {
   if (records.length > 400) records.length = 400;
   log('koleksiyona eklendi: ' + album);
   saveRecords(); sendRecords();
+  const rec = records[0]; setTimeout(() => recUri(rec).catch(() => {}), 1500);   // Kitaplık'ta beklenmesin diye adresi şimdiden bulunur
 }
 /* Dinlerken eklenen albümün Spotify kimliğini bul. Sırayla: song.link (Deezer ve Apple linkiyle), sonra MusicBrainz. */
 async function jget(u, headers) {
@@ -1218,20 +1219,24 @@ function minimizeSpotify() {
   const ps = "Add-Type -Name W -Namespace A -MemberDefinition '[DllImport(\"user32.dll\")] public static extern bool ShowWindowAsync(IntPtr h, int c);'; Get-Process Spotify -ErrorAction SilentlyContinue | Where-Object { $_.MainWindowHandle -ne 0 } | ForEach-Object { [A.W]::ShowWindowAsync($_.MainWindowHandle, 6) | Out-Null }";
   try { require('child_process').spawn('powershell.exe', ['-NoProfile', '-NonInteractive', '-WindowStyle', 'Hidden', '-EncodedCommand', Buffer.from(ps, 'utf16le').toString('base64')], { windowsHide: true, stdio: 'ignore' }).unref(); } catch (e) { log('spotify küçültülemedi ' + e.message); }
 }
-async function playRecord(id) {
+async function playRecord(id, one) {
   const r = records.find(x => x.id === id); if (!r) return { ok: false };
   r.last = Date.now(); saveRecords();
   const uri = r.uri || await resolveSpotify(r, true).catch(() => '');
-  const tr = uri ? await firstTrack(r) : '';
+  return playTrack(r, uri, one || (uri ? await firstTrack(r) : ''));
+}
+// giriş yapmadan çalma: şarkı adresi Spotify'da açılır, bizim pencere önde kalır
+async function playTrack(r, uri, tr) {
+  const front = alive(roomW) ? roomW : kitapW;
   const target = tr ? 'spotify:track:' + tr : uri || ('spotify:search:' + encodeURIComponent(`${stripExtra(r.title)} ${firstArtist(r.artist)}`));
   // Spotify öne fırlamasın: oda birkaç saniye en üstte kalır
-  if (alive(roomW)) { roomW.setAlwaysOnTop(true, 'screen-saver'); setTimeout(() => { if (alive(roomW)) { roomW.setAlwaysOnTop(false); roomW.moveTop(); roomW.focus(); } }, 6000); }
+  if (alive(front)) { front.setAlwaysOnTop(true, 'screen-saver'); setTimeout(() => { if (alive(front)) { front.setAlwaysOnTop(false); front.moveTop(); front.focus(); } }, 6000); }
   const before = state.track ? state.track.title + '|' + state.track.album : '';
   // başka şarkı çalarken Spotify yalnızca sayfayı açıyor, şarkıya geçmiyor: önce duraklat
   if (tr && IS_WIN && state.pos && state.pos.status === 'Playing') { sendMedia('toggle'); await new Promise(r => setTimeout(r, 700)); }
   await shell.openExternal(target).catch(e => log('spotify açılamadı ' + e));
   log('plak çalındı: ' + r.title + ' → ' + target);
-  if (tr && alive(roomW)) { setTimeout(minimizeSpotify, 350); setTimeout(minimizeSpotify, 1300); setTimeout(minimizeSpotify, 3200); }
+  if (tr && alive(front)) { setTimeout(minimizeSpotify, 350); setTimeout(minimizeSpotify, 1300); setTimeout(minimizeSpotify, 3200); }
   if (tr && IS_WIN) {
     // açtıktan sonra çalmaya başlamadıysa oynat komutu gönder (şarkı sayfası açıkken oynat o şarkıyı başlatır)
     setTimeout(() => {
@@ -1246,7 +1251,55 @@ async function playRecord(id) {
 /* ---------------- Kitaplık: Spotify listeleri ve arama (kitap.html) ---------------- */
 let sp = null;
 const spot = () => sp || (sp = require('./spotify.js')({ file: path.join(app.getPath('userData'), 'spotify.json'), fetch: (u, o) => nfetch(u, o, 20000), shell, safeStorage, log, minimize: minimizeSpotify, changed: st => { if (alive(kitapW)) { kitapW.webContents.send('sp', st); if (st.on && !st.busy) { kitapW.show(); kitapW.focus(); } } } }));
-ipcMain.handle('sp', (e, op, a) => spot().run(op, a));
+/* Giriş yapmadan kullanılan bölüm: dinledikçe biriken albümler ve linkle eklenen listeler. Şarkılar Spotify'ın herkese
+   açık gömülü oynatıcı sayfasından okunur (en çok 50). Giriş varsa ama API listeyi vermiyorsa da buradan tamamlanır. */
+const embeds = new Map();
+async function embedSet(uri) {
+  const m = String(uri).match(/^spotify:(album|playlist|track):([A-Za-z0-9]{22})$/); if (!m) return null;
+  const c = embeds.get(uri); if (c && Date.now() - c.at < 10 * 60000) return c;
+  const h = await (await nfetch(`https://open.spotify.com/embed/${m[1]}/${m[2]}`, { headers: { 'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/130.0 Safari/537.36' } }, 15000)).text();
+  const j = (h.match(/<script id="__NEXT_DATA__"[^>]*>([\s\S]*?)<\/script>/) || [])[1]; if (!j) return null;
+  const e = JSON.parse(j).props.pageProps.state.data.entity, big = l => (l || []).reduce((a, x) => !a || (x.width || x.maxWidth || 0) > (a.width || a.maxWidth || 0) ? x : a, null);
+  const im = big(e.coverArt && e.coverArt.sources) || big(e.visualIdentity && e.visualIdentity.image), art = (im && im.url) || '';
+  const items = (e.trackList || []).filter(t => /^spotify:track:/.test(t.uri)).map(t => ({ uri: t.uri, t: t.title, a: String(t.subtitle || '').replace(/\u00a0/g, ' '), al: '', art, big: art, d: Math.round((t.duration || 0) / 1000) }));
+  const out = { at: Date.now(), art, items, total: items.length, next: 0 }; if (items.length) embeds.set(uri, out); return out;
+}
+// albümün Spotify adresi: giriş varsa Spotify'a sorulur (anında), yoksa açık veri tabanından aranır (birkaç saniye)
+async function recUri(r) {
+  if (r.uri) return r.uri;
+  if (spot().status().on) {
+    const al = stripExtra(r.title), a = firstArtist(r.artist), l = (await spot().run('album', { t: al, a })).ok || [];
+    const hit = l.find(x => same(stripExtra(x.name), al) && same(firstArtist(x.by), a)) || l.find(x => same(stripExtra(x.name), al));
+    if (hit) { r.uri = hit.uri; r.type = 'album'; delete r.idFail; saveRecords(); sendRecords(); return r.uri; }
+  }
+  return resolveSpotify(r, true).catch(() => '');
+}
+const recOps = {
+  mine: async () => records.map(r => ({ kind: 'rec', id: r.id, uri: r.uri || '', name: r.title, by: r.artist, mine: false, n: 0, art: r.cover })),
+  tracks: async a => {
+    if (a.kind === 'rec') {
+      const r = records.find(x => x.id === a.id), uri = r && await recUri(r); if (!uri) throw { code: 'yok' };
+      const s = await embedSet(uri); if (!s || !s.items.length) throw { code: '403' }; return s;
+    }
+    const r = await spot().run('tracks', a);
+    if ((r.error === '403' || r.error === '404' || (r.ok && !r.ok.items.length)) && a.uri && !a.offset) { const s = await embedSet(a.uri).catch(() => null); if (s && s.items.length) return s; }
+    if (r.error) throw { code: r.error }; return r.ok;
+  },
+  recplay: async ({ id, uri }) => {
+    const r = records.find(x => x.id === id); if (!r) throw { code: 'yok' };
+    if (spot().status().on) { const u = await recUri(r); if (u) { r.last = Date.now(); saveRecords(); const p = await spot().run('play', /:track:/.test(u) ? { uris: [u] } : { ctx: u, uri }); if (!p.error) return true; } }
+    await playRecord(id, uri ? String(uri).split(':')[2] : ''); return true;
+  },
+  link: async url => { const n = await addRecordLink(url); return n; },
+  drop: async id => { records = records.filter(r => r.id !== id); saveRecords(); sendRecords(); return true; },
+  // Spotify sayfasından dönünce panoda Client ID varsa kutuya kendiliğinden yazılır; başka hiçbir pano içeriği okunup gönderilmez
+  clip: async () => { const c = clipboard.readText().trim(); return /^[0-9a-f]{32}$/i.test(c) ? c : ''; },
+  copy: async t => { clipboard.writeText(String(t)); return true; },
+};
+ipcMain.handle('sp', async (e, op, a) => {
+  if (!Object.prototype.hasOwnProperty.call(recOps, op)) return spot().run(op, a);
+  try { return { ok: await recOps[op](a) }; } catch (x) { log('kitaplık ' + op + ': ' + (x.code || x.message)); return { error: x.code || (op === 'link' ? 'link' : 'hata'), text: op === 'link' ? x.message : '' }; }
+});
 function openKitap() {
   if (alive(kitapW)) { if (kitapW.isMinimized()) kitapW.restore(); kitapW.show(); kitapW.focus(); return; }
   const wa = screen.getDisplayMatching(alive(mainW) ? mainW.getBounds() : screen.getPrimaryDisplay().bounds).workArea, k = settings.kitapSize || {};
