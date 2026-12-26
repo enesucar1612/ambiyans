@@ -5,7 +5,7 @@
   const el = (tag, cls, txt) => { const e = document.createElement(tag); if (cls) e.className = cls; if (txt !== undefined) e.textContent = txt; return e; };
   const bg = u => u ? `url("${u.replace(/["\\\n]/g, '')}")` : '';
   $('#bMin').innerHTML = ICON.min; $('#bX').innerHTML = ICON.x;
-  $('#bMin').onclick = () => A.cmd('minKitap'); $('#bX').onclick = () => A.cmd('closeKitap'); $('#bSade').onclick = () => A.cmd('sade');
+  $('#bMin').onclick = () => A.cmd('minKitap'); $('#bX').onclick = () => A.cmd('closeKitap'); $('#bSade').onclick = () => A.cmd('sade'); $('#look').onclick = e => { const b = e.target.closest('button'); if (b && b.dataset.v === '0') A.cmd('sade'); };
   bindCommon(); volWheel($('.pb')); volWheel($('.now'));
   let tt; const say = m => { const t = $('#toast'); t.textContent = m; t.classList.add('on'); clearTimeout(tt); tt = setTimeout(() => t.classList.remove('on'), 3000); };
   A.on('toast', say);
@@ -41,7 +41,8 @@
     $('#spNote').textContent = s.on ? (s.me ? s.me.name + ' · ' : '') + T('bağlı') : T('Bütün listelerin ve arama için'); $('#bSp').textContent = T(s.on ? 'Bağlantıyı kes' : 'Bağlan');
     if (s.on ? !was : first || was) {
       Object.keys(store).forEach(k => delete store[k]); cache.clear(); loaded = false;
-      if (first && S.settings.bigPage === 'cal') mode('cal'); else if (md === 'cal' && !first) loadQueue(); else source(s.on ? 'lists' : 'mine');
+      if (first && (S.settings.bigPage || 'cal') === 'cal') mode('cal');   // Spotify bağlı olmasa da dolu bir sayfayla açılır
+      else if (md === 'cal' && !first) loadQueue(); else source(s.on ? 'lists' : 'mine');
     }
   }
   // giriş yapılmamışken bir şey giriş isterse

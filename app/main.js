@@ -1354,8 +1354,9 @@ ipcMain.on('cmd', (e, c, a) => {
     case 'vol': setVol(a); break;
     case 'full': toggleFull(); break;
     case 'room': openRoom(); break;
-    case 'kitap': settings.big = true; settings.bigPage = 'kitap'; saveSettings(); openKitap(); break;
-    case 'sade': settings.big = false; saveSettings(); showSmall(); if (alive(kitapW)) kitapW.close(); break;
+    case 'yeni': settings.big = settings.lookAsked = true; saveSettings(); openKitap(); break;
+    case 'kitap': settings.big = settings.lookAsked = true; settings.bigPage = 'kitap'; saveSettings(); openKitap(); break;
+    case 'sade': settings.big = false; settings.lookAsked = true; saveSettings(); showSmall(); if (alive(kitapW)) kitapW.close(); break;
     case 'closeKitap': if (alive(kitapW)) kitapW.close(); break;
     case 'minKitap': if (alive(kitapW)) kitapW.minimize(); break;
     case 'closeRoom': if (alive(roomW)) roomW.close(); break;

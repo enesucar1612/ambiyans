@@ -85,6 +85,8 @@ main { position: relative; z-index: 1; flex: 1; min-height: 0; display: grid; gr
 .keys { font-size: 11.5px; opacity: .45; margin: 8px 4px 0; line-height: 1.4; }
 .lab { font-size: 12px; opacity: .55; padding: 10px 14px 6px; }
 .btn.main { background: var(--c1); color: var(--on); } .btn:disabled { opacity: .55; }
+.ask { position: fixed; z-index: 8; right: 18px; bottom: 18px; width: min(340px, calc(100vw - 36px)); padding: 15px 16px; border-radius: 18px; background: rgb(26 25 30 / .97); box-shadow: 0 20px 60px rgb(0 0 0 / .6), inset 0 0 0 1px rgb(255 255 255 / .14); animation: ask .4s cubic-bezier(.2, .9, .3, 1); } .ask[hidden] { display: none; }
+@keyframes ask { from { opacity: 0; transform: translateY(14px); } } .ask b { font-size: 15px; } .ask p { margin: 4px 0 12px; font-size: 13px; line-height: 1.45; opacity: .82; } .ask div { display: flex; justify-content: flex-end; gap: 8px; }
 .toast { position: fixed; left: 50%; bottom: 16px; transform: translate(-50%, 20px); opacity: 0; z-index: 9; padding: 9px 15px; border-radius: 99px; background: rgb(0 0 0 / .78); font-size: 13px; transition: .3s; pointer-events: none; }
 .toast.on { opacity: 1; transform: translate(-50%, 0); }
 </style>
@@ -119,6 +121,7 @@ main { position: relative; z-index: 1; flex: 1; min-height: 0; display: grid; gr
         <button class="tile" data-act="room"><span data-i="room"></span>Plak odası</button>
       </div>
       <div class="grp">
+        <div class="row"><span class="lb">Pencere<small>İstediğin zaman değiştirebilirsin</small></span><span class="seg" id="look"><button data-v="0" aria-pressed="true">Klasik</button><button data-v="1" aria-pressed="false">Yeni</button></span></div>
         <div class="row"><span class="lb">Söz stili</span><span class="pick"><button id="stPrev" aria-label="Önceki stil">‹</button><b id="stName"></b><button id="stNext" aria-label="Sonraki stil">›</button></span></div>
         <div class="row"><span class="lb">Yazı tipi</span><span class="pick"><button id="ftPrev" aria-label="Önceki yazı tipi">‹</button><b id="ftName"></b><button id="ftNext" aria-label="Sonraki yazı tipi">›</button></span></div>
         <div class="row"><span class="lb">Arka plan</span><span class="seg" id="bgm"><button data-v="soft">Yumuşak</button><button data-v="vivid">Belirgin</button></span></div>
@@ -143,6 +146,11 @@ main { position: relative; z-index: 1; flex: 1; min-height: 0; display: grid; gr
     </div>
   </section>
 </main>
+<div class="ask" id="ask" role="dialog" aria-label="Yeni görünüm" hidden>
+  <b>Yeni bir görünüm var</b>
+  <p>Sol menü, kapaklarla Kitaplık ve büyük sözler. Spotify bağlamadan da kullanabilirsin. Bu pencere de aynen duruyor.</p>
+  <div><button class="btn" id="askNo">Klasik kalsın</button><button class="btn main" id="askYes">Yeniyi dene</button></div>
+</div>
 <div class="toast" id="toast" role="status"></div>
 <script src="i18n.js"></script>
 <script src="shared.js"></script>
@@ -159,7 +167,10 @@ main { position: relative; z-index: 1; flex: 1; min-height: 0; display: grid; gr
     $$('.tabs button').forEach(x => x.setAttribute('aria-selected', x === b));
     $$('.pane').forEach(p => p.classList.toggle('on', p.id === b.dataset.p));
   });
-  $('#bLib').onclick = () => A.cmd('kitap');
+  $('#bLib').onclick = () => A.cmd('kitap'); $('#look').onclick = e => { const b = e.target.closest('button'); if (b && b.dataset.v === '1') A.cmd('yeni'); };
+  // yeni görünüm bir kez sorulur, seçim kullanıcının
+  $('#askNo').onclick = () => { $('#ask').hidden = true; A.cmd('set', { k: 'lookAsked', v: true }); }; $('#askYes').onclick = () => A.cmd('yeni');
+  let asked = false; onUpdate(() => { if (asked || !S.settings.lyricsStyle) return; asked = true; if (!S.settings.lookAsked) setTimeout(() => { $('#ask').hidden = !!S.settings.lookAsked; }, 1500); });
   $('#bHome').onclick = () => A.cmd('islandHome');
   const syncSettings = () => {
     $('#bHome').hidden = !(S.settings.island && S.settings.islandPos);

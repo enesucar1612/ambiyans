@@ -151,7 +151,7 @@ body { display: flex; flex-direction: column; --w: clamp(150px, calc(46vh - 88px
     </div>
     <div class="nav glass pill" id="navC" hidden><button id="tLy" aria-pressed="true">Sözler</button><button id="tQu" aria-pressed="false">Sıradakiler</button></div>
     <span class="gap"></span>
-    <button class="back" id="bSade"><svg viewBox="0 0 24 24"><path d="M4 14h6v6M20 10h-6V4M14 10l7-7M10 14l-7 7"/></svg><span>Küçük pencere</span></button>
+    <button class="back" id="bSade"><svg viewBox="0 0 24 24"><path d="M4 14h6v6M20 10h-6V4M14 10l7-7M10 14l-7 7"/></svg><span>Klasik pencere</span></button>
     <button class="wb" id="bMin" aria-label="Küçült"></button><button class="wb cl" id="bX" aria-label="Kapat"></button>
   </header>
   <section class="view" id="vC">
@@ -221,6 +221,8 @@ body { display: flex; flex-direction: column; --w: clamp(150px, calc(46vh - 88px
     <div class="rw" id="rHome" hidden><span>Üst barın yeri</span><button class="btn" id="bHome">Üst ortaya al</button></div>
   </aside>
   <aside class="pan" id="pAya" aria-label="Ayarlar"><button class="x" data-x aria-label="Kapat"></button><h2>Ayarlar</h2>
+    <h3>Pencere</h3>
+    <div class="seg" id="look"><button data-v="0" aria-pressed="false">Klasik</button><button data-v="1" aria-pressed="true">Yeni</button></div>
     <h3>Dil</h3>
     <div class="seg" data-seg="lang" id="lang"><button data-v="tr">Türkçe</button><button data-v="en">English</button></div>
     <h3>Performans</h3>
