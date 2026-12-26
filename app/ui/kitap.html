@@ -1,0 +1,140 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+<meta charset="utf-8">
+<title>Ambiyans</title>
+<link rel="stylesheet" href="base.css">
+<style>
+body { display: flex; flex-direction: column; --w: clamp(150px, calc(46vh - 88px), 340px); }
+.fx::after { background: linear-gradient(rgb(0 0 0 / .2), rgb(0 0 0 / .5)); }
+.top { position: relative; z-index: 6; height: 40px; flex: none; display: flex; align-items: center; padding: 0 4px 0 14px; -webkit-app-region: drag; }
+.top .nm { font-weight: 700; font-size: 13px; display: flex; align-items: center; gap: 8px; margin-right: auto; }
+.top .nm i { width: 20px; height: 20px; background: center/100% 100%; } .playing .top .nm i { animation: spin 4s linear infinite; }
+@keyframes spin { to { rotate: 360deg; } }
+.top button { -webkit-app-region: no-drag; width: 38px; height: 30px; border-radius: 7px; display: grid; place-items: center; opacity: .8; }
+.top button:hover { background: rgb(255 255 255 / .12); opacity: 1; } .top button.cl:hover { background: #c42b1c; }
+.top svg { width: 15px; height: 15px; fill: currentColor; }
+.top .back { width: auto; padding: 0 13px; margin-right: 4px; display: flex; gap: 7px; border-radius: 99px; background: rgb(255 255 255 / .15); font-size: 12.5px; font-weight: 600; opacity: 1; } .top .back:hover { background: rgb(255 255 255 / .24); }
+.top .back svg { fill: none; stroke: currentColor; stroke-width: 2.2; stroke-linecap: round; stroke-linejoin: round; }
+main { position: relative; z-index: 1; flex: 1; min-height: 0; display: flex; flex-direction: column; align-items: center; padding: 2px 14px 12px; }
+.glass.pill { border-radius: 99px; }
+
+/* üst sekmeler + arama */
+nav { flex: none; display: flex; align-items: center; gap: 3px; padding: 5px; font-weight: 600; font-size: 14px; }
+nav > button { position: relative; height: 38px; padding: 0 19px; border-radius: 99px; transition: background .2s; } nav > button:hover { background: rgb(255 255 255 / .1); }
+nav > button[aria-pressed=true] { background: rgb(255 255 255 / .2); }
+nav label { position: relative; display: flex; align-items: center; gap: 9px; height: 38px; width: 200px; padding: 0 14px; border-radius: 99px; background: rgb(0 0 0 / .24); cursor: text; transition: width .4s cubic-bezier(.2, .9, .25, 1), background .2s; }
+nav label:focus-within, .s-ara nav label { width: min(380px, 40vw); background: rgb(0 0 0 / .36); }
+nav label svg { width: 16px; height: 16px; flex: none; fill: none; stroke: currentColor; stroke-width: 2.3; stroke-linecap: round; opacity: .85; }
+nav input { flex: 1; border: 0; outline: 0; background: none; color: inherit; font: inherit; font-weight: 500; user-select: text; } nav input::placeholder { color: rgb(255 255 255 / .7); }
+nav input::-webkit-search-cancel-button { filter: invert(1); opacity: .7; }
+
+/* kapak akışı */
+.view { display: none; flex: 1; min-height: 0; width: 100%; flex-direction: column; align-items: center; }
+.s-akis #vA, .s-ara #vS, .s-gir #vG { display: flex; }
+.stage { position: relative; flex: none; width: 100%; height: calc(var(--w) + 34px); margin-top: 12px; perspective: 1150px; touch-action: none; cursor: grab; }
+.stage.drag { cursor: grabbing; }
+.cv { position: absolute; left: 50%; top: 10px; width: var(--w); height: var(--w); margin-left: calc(var(--w) / -2); border-radius: 20px; will-change: transform; backface-visibility: hidden;
+  background: linear-gradient(145deg, #3d3d42, #17171a); box-shadow: 0 30px 54px -20px rgb(0 0 0 / .8); overflow: hidden; cursor: inherit; }
+.cv img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; opacity: 0; transition: opacity .3s; pointer-events: none; } .cv img.ok { opacity: 1; }
+.cv::after { content: ''; position: absolute; inset: 0; border-radius: inherit; box-shadow: inset 0 0 0 1px rgb(255 255 255 / .16); pointer-events: none; }
+.cv .nmx { position: absolute; inset: auto 14px 14px; font-weight: 700; font-size: 17px; line-height: 1.2; text-align: left; opacity: .85; }
+.cv.liked { background: linear-gradient(140deg, var(--c1), var(--c2)); } .cv.liked svg { position: absolute; inset: 0; margin: auto; width: 38%; height: 38%; fill: var(--on); }
+.cv .go { position: absolute; right: 12px; bottom: 12px; width: 52px; height: 52px; border-radius: 50%; background: var(--c1); color: var(--on); display: grid; place-items: center; opacity: 0; transform: translateY(8px) scale(.9); transition: .25s; box-shadow: 0 8px 22px rgb(0 0 0 / .45); }
+.cv .go svg { width: 24px; height: 24px; fill: currentColor; position: static; } .cv.mid:hover .go, .cv.mid:focus-visible .go { opacity: 1; transform: none; }
+.cv:focus-visible { outline: 3px solid #fff; outline-offset: 3px; }
+.hd { flex: none; text-align: center; padding: 0 0 12px; max-width: 100%; height: 72px; transition: opacity .16s; } .hd.sw { opacity: 0; }
+.hd h1 { margin: 0; font-size: 32px; line-height: 1.2; font-weight: 800; letter-spacing: -.025em; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.hd p { margin: 0; font-size: 13.5px; opacity: .8; }
+
+/* şarkılar */
+.box { flex: 1; min-height: 96px; width: 100%; max-width: 1040px; padding: 8px; overflow: hidden; display: flex; flex-direction: column; }
+.scr { position: relative; flex: 1; min-height: 0; overflow-y: auto; border-radius: 17px; }
+.scr::-webkit-scrollbar { width: 6px; } .scr::-webkit-scrollbar-thumb { background: rgb(255 255 255 / .2); border-radius: 6px; }
+.grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(290px, 1fr)); gap: 2px 8px; }
+.sg { position: relative; display: flex; align-items: center; gap: 11px; height: 54px; padding: 0 6px; border-radius: 13px; text-align: left; cursor: pointer; content-visibility: auto; contain-intrinsic-size: auto 54px; animation: in .35s both cubic-bezier(.2, .9, .3, 1); }
+@keyframes in { from { opacity: 0; transform: translateY(10px); } }
+.sg:hover, .sg:focus-within { background: rgb(255 255 255 / .1); } .sg.on { background: rgb(255 255 255 / .15); } .sg.on .st { color: var(--hl); }
+.sg .pl { position: absolute; inset: 0; border-radius: inherit; }
+.sg .ar { width: 42px; height: 42px; flex: none; border-radius: 9px; background: rgb(255 255 255 / .1) center/cover; }
+.sg .tx { flex: 1; } .sg .st { font-weight: 600; font-size: 14px; } .sg .sa { font-size: 12.5px; opacity: .76; } .st, .sa { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.sg .du { font-size: 12.5px; opacity: .76; font-variant-numeric: tabular-nums; }
+.sg .qu { position: relative; width: 34px; height: 34px; border-radius: 50%; display: grid; place-items: center; opacity: 0; transition: opacity .15s; } .sg:hover .qu, .qu:focus-visible { opacity: 1; } .qu:hover { background: rgb(255 255 255 / .16); }
+.qu svg { width: 17px; height: 17px; fill: none; stroke: currentColor; stroke-width: 2.2; stroke-linecap: round; }
+#grid:not(.grid), #sgrid:not(.grid) { height: 100%; }
+.msg { height: 100%; min-height: 80px; display: grid; place-content: center; justify-items: center; gap: 12px; text-align: center; padding: 0 20px; opacity: .88; }
+.btn { height: 38px; padding: 0 18px; border-radius: 99px; background: rgb(255 255 255 / .16); font-size: 13.5px; font-weight: 650; } .btn:hover { background: rgb(255 255 255 / .24); } .btn.main { background: var(--c1); color: var(--on); } .btn:disabled { opacity: .5; }
+
+/* arama */
+#vS { max-width: 1040px; margin: 14px auto 0; gap: 12px; }
+.sets { flex: none; width: 100%; padding: 14px 16px; } .sets[hidden] { display: none; }
+.sets h2, #vS .box h2 { margin: 0 0 10px; font-size: 14px; font-weight: 700; } #vS .box h2 { margin: 6px 8px 8px; }
+.strip { position: relative; display: flex; gap: 14px; overflow-x: auto; padding-bottom: 4px; } .strip::-webkit-scrollbar { height: 6px; } .strip::-webkit-scrollbar-thumb { background: rgb(255 255 255 / .2); border-radius: 6px; }
+.al { flex: none; width: clamp(92px, 16vh, 132px); text-align: left; animation: in .4s both cubic-bezier(.2, .9, .3, 1); } .al i { display: block; width: 100%; aspect-ratio: 1; border-radius: 13px; background: rgb(255 255 255 / .1) center/cover; margin-bottom: 7px; transition: transform .25s; } .al:hover i { transform: translateY(-3px); }
+.al b { display: block; font-size: 13px; font-weight: 600; } .al small { display: block; font-size: 12px; opacity: .76; } .al :is(b, small) { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+
+/* oynatıcı */
+.pb { flex: none; width: 100%; max-width: 700px; margin-top: 12px; padding: 7px 16px 7px 8px; display: flex; align-items: center; gap: 13px; }
+.pb .cover { width: 50px; height: 50px; flex: none; border-radius: 50%; } .playing .pb .cover { animation: spin 8s linear infinite; } .frozen .pb .cover { animation-play-state: paused; }
+.pb .md { flex: 1; } .pb .ln { display: flex; gap: 7px; font-size: 14px; } .pb .ln .a { flex: 0 1 auto; } .pb .t { flex: 0 1 auto; }
+.pb .ctr { gap: 3px; } .pb .ctr button { width: 40px; height: 40px; } .pb .ctr .pp { width: 46px; height: 46px; } .pb .vol { width: 116px; }
+.s-gir .pb { display: none; }
+
+/* ilk bağlantı */
+#vG { justify-content: center; } .gir { width: min(620px, 100%); max-height: 100%; overflow-y: auto; padding: 26px 28px 24px; }
+.gir h1 { margin: 0 0 6px; font-size: 26px; font-weight: 800; letter-spacing: -.02em; } .gir > p { margin: 0 0 16px; opacity: .84; font-size: 14px; }
+.gir ol { margin: 0; padding: 0; list-style: none; counter-reset: a; display: grid; gap: 14px; } .gir li { position: relative; counter-increment: a; padding-left: 40px; font-size: 14px; line-height: 1.5; } .gir li::before { content: counter(a); position: absolute; left: 0; top: 0; width: 27px; height: 27px; border-radius: 50%; background: rgb(255 255 255 / .17); display: grid; place-items: center; font-weight: 700; font-size: 13px; }
+.gir .ln { display: flex; gap: 8px; margin-top: 8px; } .gir code, .gir input { flex: 1; height: 38px; padding: 0 13px; border: 0; border-radius: 11px; background: rgb(0 0 0 / .32); color: inherit; font: 13px/38px 'JetBrains Mono', Consolas, monospace; user-select: text; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; } .gir input:focus-visible { outline: 2px solid var(--hl); } .gir input::placeholder { color: rgb(255 255 255 / .6); }
+.gir .er { margin: 12px 0 0 40px; color: #ffb0a8; font-size: 13.5px; } .gir .er:empty { display: none; } .gir .nt { margin: 16px 0 0; font-size: 12.5px; opacity: .74; }
+.toast { position: fixed; left: 50%; bottom: 92px; transform: translate(-50%, 20px); opacity: 0; z-index: 9; padding: 9px 15px; border-radius: 99px; background: rgb(0 0 0 / .82); font-size: 13px; transition: .3s; pointer-events: none; } .toast.on { opacity: 1; transform: translate(-50%, 0); }
+@media (max-height: 680px) { .hd h1 { font-size: 26px; } .hd { height: 62px; } }
+@media (prefers-reduced-motion: reduce) { .sg, .al { animation: none; } }
+</style>
+</head>
+<body>
+<div class="fx" aria-hidden="true"><canvas></canvas><canvas></canvas><canvas></canvas></div>
+<header class="top">
+  <div class="nm"><i data-logo></i>Ambiyans</div>
+  <button class="back" id="bSade"><svg viewBox="0 0 24 24"><path d="M4 14h6v6M20 10h-6V4M14 10l7-7M10 14l-7 7"/></svg><span>Sade görünüm</span></button>
+  <button id="bMin" aria-label="Küçült"></button><button id="bX" class="cl" aria-label="Kapat"></button>
+</header>
+<main>
+  <nav class="glass pill" id="nav" hidden>
+    <button data-src="lists" aria-pressed="true">Listeler</button><button data-src="albums" aria-pressed="false">Albümler</button>
+    <label><svg viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><path d="M20 20l-4-4"/></svg><input id="q" type="search" placeholder="Şarkı, albüm ara" aria-label="Ara" autocomplete="off"></label>
+  </nav>
+  <section class="view" id="vA">
+    <div class="stage" id="stage"></div>
+    <div class="hd" id="hd"><h1 data-f="hn"></h1><p data-f="hi"></p></div>
+    <div class="glass box"><div class="scr" id="scr"><div class="grid" id="grid"></div></div></div>
+  </section>
+  <section class="view" id="vS">
+    <div class="glass sets" id="sets" hidden><h2>Albümler ve listeler</h2><div class="strip" id="strip"></div></div>
+    <div class="glass box"><h2>Şarkılar</h2><div class="scr"><div class="grid" id="sgrid"></div></div></div>
+  </section>
+  <section class="view" id="vG">
+    <div class="glass gir">
+      <h1>Spotify'ını bağla</h1>
+      <p>Listelerini görmek ve şarkı aramak için bir kez yapman yeterli. Spotify Premium gerekir.</p>
+      <ol>
+        <li>Spotify geliştirici sayfasını aç, giriş yap ve "Create app" düğmesine bas. Ad ve açıklamaya istediğini yaz, "Web API" kutusunu işaretle.<div class="ln"><button class="btn" id="gDash">Sayfayı aç</button></div></li>
+        <li>"Redirect URIs" kutusuna bu adresi yapıştır, "Add" de ve kaydet.<div class="ln"><code id="gUri" data-f="uri"></code><button class="btn" id="gCopy">Kopyala</button></div></li>
+        <li>Açılan sayfadaki "Client ID" yazısını kopyalayıp buraya yapıştır.<div class="ln"><input id="gId" placeholder="Client ID" aria-label="Client ID" spellcheck="false" autocomplete="off"><button class="btn main" id="gGo">Bağlan</button></div></li>
+      </ol>
+      <div class="er" id="gEr" role="alert" data-f="er"></div>
+      <p class="nt">Şifreni yalnızca Spotify'ın kendi sayfasına yazarsın, Ambiyans görmez. Bağlantı bilgisi bu bilgisayarda şifreli saklanır.</p>
+    </div>
+  </section>
+  <footer class="glass pill pb">
+    <div class="cover"></div>
+    <div class="md"><div class="ln"><span class="t" data-f="t"></span><span class="a" data-f="a"></span></div><div class="bar" data-seek><b><i></i></b></div></div>
+    <div class="ctr" data-auto></div>
+    <div data-vol></div>
+  </footer>
+</main>
+<div class="toast" id="toast" role="status"></div>
+<script src="i18n.js"></script>
+<script src="shared.js"></script>
+<script src="kitap.js"></script>
+</body>
+</html>

@@ -7,6 +7,7 @@ const onUpdate = f => subs.push(f);
 const emit = k => subs.forEach(f => { try { f(k); } catch (e) { console.error(e); } });
 
 const ICON = {
+  lib: '<svg viewBox="0 0 24 24"><path d="M4 4h2.3v16H4zm4.700 0H11v16H8.700zm4.200.900 2.200-.600 4.300 15.200-2.200.600z"/></svg>',
   prev: '<svg viewBox="0 0 24 24"><path d="M6 5h2.2v14H6zM19.5 5.2v13.6L9.3 12z"/></svg>',
   next: '<svg viewBox="0 0 24 24"><path d="M15.8 5H18v14h-2.2zM4.5 5.2v13.6L14.7 12z"/></svg>',
   pp: '<svg class="i-play" viewBox="0 0 24 24"><path d="M7.5 4.6v14.8L19.5 12z"/></svg><svg class="i-pause" viewBox="0 0 24 24"><path d="M6.5 4.5h4v15h-4zM13.5 4.5h4v15h-4z"/></svg>',

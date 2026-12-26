@@ -13,5 +13,6 @@ contextBridge.exposeInMainWorld('amb', {
   removeRecord: id => ipcRenderer.invoke('records:remove', id),
   playRecord: id => ipcRenderer.invoke('records:play', id),
   updateRecord: (id, patch) => ipcRenderer.invoke('records:update', id, patch),
+  sp: (op, a) => ipcRenderer.invoke('sp', op, a),
   pickView: () => ipcRenderer.invoke('room:pickView'),
 });

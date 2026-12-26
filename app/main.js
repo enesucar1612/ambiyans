@@ -1,4 +1,4 @@
-const { app, BrowserWindow, ipcMain, screen, globalShortcut, Tray, Menu, nativeImage, clipboard, shell, dialog, net, session } = require('electron');
+const { app, BrowserWindow, ipcMain, screen, globalShortcut, Tray, Menu, nativeImage, clipboard, shell, dialog, net, session, safeStorage } = require('electron');
 const { pathToFileURL, fileURLToPath } = require('url');
 const os = require('os');
 // not: ekran kartı belleğini sabit bir değerle sınırlamak yüksek çözünürlüklü / zayıf ekran kartlı
@@ -22,7 +22,7 @@ const IS_WIN = process.platform === 'win32', IS_MAC = process.platform === 'darw
 if (!app.requestSingleInstanceLock()) { app.quit(); process.exit(0); }
 app.setAppUserModelId('Ambiyans');
 
-let mainW, islandW, fullW, wallW, widgetW, roomW, ps, islandPoll, widgetDrag = null;
+let mainW, islandW, fullW, wallW, widgetW, roomW, kitapW, ps, islandPoll, widgetDrag = null;
 const settings = { island: true, lyricsStyle: 'lines', fullLyrics: false, liveWall: false, fullLayout: 'side', bgMode: 'soft', widget: false, widgetTop: true, hideIcons: false, perf: 'auto', widgetLyrics: true, lyricsFont: 'default', motionCover: true, autoCollect: true, room: 'night', roomDay: false, roomWeather: true, roomQuality: '', roomVinyl: 'color', roomView: '', roomDeco: {}, roomWalls: {} };
 const state = { track: null, pos: null, lyrics: null, vol: null };
 const sPath = () => path.join(app.getPath('userData'), 'settings.json');
@@ -40,7 +40,7 @@ const logPath = IS_WIN ? path.join(path.dirname(process.execPath), 'ambiyans.log
 try { fs.writeFileSync(logPath, ''); } catch (e) {}
 function log(x) { try { fs.appendFileSync(logPath, new Date().toISOString() + ' ' + String(x).trim() + '\n'); } catch (e) {} }
 const alive = w => w && !w.isDestroyed();
-const wins = () => [mainW, islandW, fullW, wallW, widgetW, roomW].filter(alive);
+const wins = () => [mainW, islandW, fullW, wallW, widgetW, roomW, kitapW].filter(alive);
 const bc = (ch, d) => wins().forEach(w => w.webContents.send(ch, d));
 
 function screenInfo() {
@@ -129,7 +129,7 @@ const logoImage = base => {
 };
 function applyLogo() {
   if (!logoImgs) return;
-  try { if (alive(mainW) && !IS_MAC) mainW.setIcon(logoImage(32)); if (tray) tray.setImage(logoImage(IS_MAC ? 18 : 16)); } catch (e) { log('logo ' + e.message); }
+  try { if (!IS_MAC) [mainW, kitapW].filter(alive).forEach(w => w.setIcon(logoImage(32))); if (tray) tray.setImage(logoImage(IS_MAC ? 18 : 16)); } catch (e) { log('logo ' + e.message); }
 }
 function askLogo(wc, key) {
   if (key === logoKey) return; logoKey = key;
@@ -163,6 +163,7 @@ function makeTray() {
     { label: T("Ambiyans'ı aç"), click: showMain },
     { label: T('Tam ekran'), click: toggleFull },
     { label: T('Plak odası'), click: openRoom },
+    { label: T('Kitaplık'), click: openKitap },
     { type: 'separator' },
     { label: T('Canlı duvar kağıdı'), type: 'checkbox', checked: !!settings.liveWall, click: m => setLive(m.checked) },
     { label: 'Widget', type: 'checkbox', checked: !!settings.widget, click: m => ipcSet('widget', m.checked) },
@@ -1242,6 +1243,19 @@ async function playRecord(id) {
   }
   return { ok: true, direct: !!tr, search: !uri };
 }
+/* ---------------- Kitaplık: Spotify listeleri ve arama (kitap.html) ---------------- */
+let sp = null;
+const spot = () => sp || (sp = require('./spotify.js')({ file: path.join(app.getPath('userData'), 'spotify.json'), fetch: (u, o) => nfetch(u, o, 20000), shell, safeStorage, log, minimize: minimizeSpotify, changed: st => { if (alive(kitapW)) { kitapW.webContents.send('sp', st); if (st.on && !st.busy) { kitapW.show(); kitapW.focus(); } } } }));
+ipcMain.handle('sp', (e, op, a) => spot().run(op, a));
+function openKitap() {
+  if (alive(kitapW)) { if (kitapW.isMinimized()) kitapW.restore(); kitapW.show(); kitapW.focus(); return; }
+  const wa = screen.getDisplayMatching(alive(mainW) ? mainW.getBounds() : screen.getPrimaryDisplay().bounds).workArea, k = settings.kitapSize || {};
+  const width = Math.min(k.width || 1180, wa.width), height = Math.min(k.height || 780, wa.height);
+  kitapW = mk('kitap.html', { width, height, x: Math.round(wa.x + (wa.width - width) / 2), y: Math.round(wa.y + (wa.height - height) / 2), minWidth: 820, minHeight: 600, frame: false, throttle: true, backgroundColor: '#0b0b0b', title: 'Ambiyans', icon: path.join(__dirname, 'icon.png') });
+  kitapW.once('ready-to-show', () => { kitapW.show(); if (alive(mainW)) mainW.hide(); });
+  kitapW.on('resized', () => { const b = kitapW.getBounds(); settings.kitapSize = { width: b.width, height: b.height }; saveSettings(); });
+  kitapW.on('closed', () => { kitapW = null; if (!app.isQuitting && !(alive(mainW) && mainW.isVisible())) hintTray(); });
+}
 ipcMain.handle('records:list', () => records);
 ipcMain.handle('records:add', async (e, url) => { try { return await addRecordLink(url); } catch (err) { return { error: err.message }; } });
 ipcMain.handle('records:remove', (e, id) => { records = records.filter(r => r.id !== id); saveRecords(); sendRecords(); return true; });
@@ -1284,6 +1298,10 @@ ipcMain.on('cmd', (e, c, a) => {
     case 'vol': setVol(a); break;
     case 'full': toggleFull(); break;
     case 'room': openRoom(); break;
+    case 'kitap': openKitap(); break;
+    case 'sade': showMain(); if (alive(kitapW)) kitapW.close(); break;
+    case 'closeKitap': if (alive(kitapW)) kitapW.close(); break;
+    case 'minKitap': if (alive(kitapW)) kitapW.minimize(); break;
     case 'closeRoom': if (alive(roomW)) roomW.close(); break;
     case 'roomFull': if (alive(roomW)) roomW.setFullScreen(!roomW.isFullScreen()); break;
     case 'closeFull': closeFull(); break;
