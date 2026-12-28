@@ -180,12 +180,12 @@
 
   /* ---------- kaynaklar ---------- */
   async function source(k) {
-    src = k; loaded = true; mode('akis'); $$('nav [data-src]').forEach(b => b.setAttribute('aria-pressed', b.dataset.src === k)); if (raf) { cancelAnimationFrame(raf); raf = 0; }
+    src = k; loaded = true; mode('akis'); $$('#nav [data-src]').forEach(b => b.setAttribute('aria-pressed', b.dataset.src === k)); if (raf) { cancelAnimationFrame(raf); raf = 0; }
     list = null; seq++; clearTimeout(lt);
     if (!store[k]) { clear(); items = []; $('#hd h1').textContent = ''; $('#hd p').textContent = ''; note($('#grid'), T('Kitaplığın açılıyor…')); try { store[k] = await call(k); } catch (e) { if (src !== k || e === 'login') return; const b = el('button', 'btn', T('Tekrar dene')); b.onclick = () => source(k); return note($('#grid'), errText(e), b); } }
     if (src === k) setItems(store[k]);
   }
-  $$('nav [data-src]').forEach(b => b.onclick = () => { $('#q').value = ''; source(b.dataset.src); });
+  $$('#nav [data-src]').forEach(b => b.onclick = () => { $('#q').value = ''; source(b.dataset.src); });
 
   /* ---------- arama ---------- */
   let qt, qs = 0;
@@ -193,7 +193,7 @@
     clearTimeout(qt); const v = q.value.trim(); qs++;
     if (/open\.spotify\.com\/|^spotify:/.test(v)) return addLink(v);
     if (!st.on) { if (v) say(T('Aramak için Spotify\'ını bağla, liste eklemek için linkini yapıştır')); return; }
-    if (!v) { if (src === 'found') source(st.on ? 'lists' : 'mine'); else { mode('akis'); $$('nav [data-src]').forEach(b => b.setAttribute('aria-pressed', b.dataset.src === src)); } return; }
+    if (!v) { if (src === 'found') source(st.on ? 'lists' : 'mine'); else { mode('akis'); $$('#nav [data-src]').forEach(b => b.setAttribute('aria-pressed', b.dataset.src === src)); } return; }
     qt = setTimeout(() => find(v), 320);
   };
   async function addLink(v) {
@@ -204,7 +204,7 @@
     const my = ++qs; let r;
     try { r = await call('search', v); } catch (e) { if (my === qs && e !== 'login') { mode('ara'); $('#sets').hidden = true; note($('#sgrid'), errText(e)); } return; }
     if (my !== qs) return;
-    mode('ara'); $$('nav [data-src]').forEach(b => b.setAttribute('aria-pressed', false));
+    mode('ara'); $$('#nav [data-src]').forEach(b => b.setAttribute('aria-pressed', false));
     const g = $('#sgrid'); $('#sets').hidden = !r.sets.length;
     $('#strip').replaceChildren(...r.sets.map((x, i) => { const b = el('button', 'al'), im = el('i'); im.style.backgroundImage = bg(x.art); b.style.animationDelay = i * 25 + 'ms'; b.append(im, el('b', '', x.name), el('small', '', x.by)); b.onclick = () => { src = 'found'; list = null; seq++; mode('akis'); setItems(r.sets, i); }; return b; }));
     if (!r.tracks.length) return note(g, T('Sonuç bulunamadı'));

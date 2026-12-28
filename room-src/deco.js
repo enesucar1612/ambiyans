@@ -13,7 +13,7 @@ export const CATALOG = [
   { type: 'puf', name: 'Armut koltuk', mount: 'floor', colors: ['#d9a441', '#c75b5b', '#4f7a8c', '#7a5c9e', '#e8e0d0', '#2d2d33'] },
   { type: 'yastik', name: 'Yer yastığı', mount: 'floor', colors: ['#b85c4a', '#4a6fa5', '#d8b36a', '#6b8f5e', '#8c5a8c'] },
   { type: 'sehpa', name: 'Sehpa', mount: 'floor' },
-  { type: 'kitaplik', name: 'Kitaplık', mount: 'floor' },
+  { type: 'kitaplik', name: 'Kitap dolabı', mount: 'floor' },
   { type: 'bitki', name: 'Büyük bitki', mount: 'floor' },
   { type: 'kaktus', name: 'Kaktüs', mount: 'floor' },
   { type: 'lamba', name: 'Ayaklı lamba', mount: 'floor', colors: ['#ffb46b', '#ffd9a0', '#ff7a8a', '#8ab6ff', '#b88cff'] },
