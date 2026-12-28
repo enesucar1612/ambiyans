@@ -24,7 +24,7 @@
   let md = '', kitapMd = 'akis';
   const mode = m => {
     if (m !== 'cal') kitapMd = m; if (md === m) return; md = m; const B = document.body;
-    B.classList.remove('s-cal', 's-akis', 's-ara', 's-gir'); B.classList.add('s-' + m);
+    B.classList.remove('s-cal', 's-akis', 's-ara', 's-gir'); B.classList.add('s-' + m); setTimeout(motionRun, 0);
     $('#nav').hidden = m === 'gir' || m === 'cal'; $('#navC').hidden = m !== 'cal';
     $('#gCal').toggleAttribute('aria-current', m === 'cal'); $('#gKit').toggleAttribute('aria-current', m !== 'cal'); for (const b of [$('#gCal'), $('#gKit')]) if (b.hasAttribute('aria-current')) b.setAttribute('aria-current', 'page');
     if (m === 'cal') loadQueue(); else measure();

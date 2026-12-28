@@ -4,6 +4,8 @@ const os = require('os');
 // not: ekran kartı belleğini sabit bir değerle sınırlamak yüksek çözünürlüklü / zayıf ekran kartlı
 // bilgisayarlarda takılmaya yol açıyordu, kaldırıldı
 app.commandLine.appendSwitch('disable-gpu-shader-disk-cache');
+// hareketli kapak videoları küçük: ekran kartının video çözücüsü her pencere için onlarca MB ayırıyordu, işlemci neredeyse bedavaya çözüyor
+app.commandLine.appendSwitch('disable-accelerated-video-decode');
 // gereksiz Chromium özellikleri kapalı; medya tuşlarını da yakalamıyoruz (Spotify'a bırakıyoruz)
 app.commandLine.appendSwitch('disable-features', 'CalculateNativeWinOcclusion,SpareRendererForSitePerProcess,MediaRouter,AutofillServerCommunication,HardwareMediaKeyHandling,MediaSessionService,Translate,OptimizationHints,InterestFeedContentSuggestions');
 app.commandLine.appendSwitch('disable-background-networking');
@@ -918,20 +920,26 @@ function saveMotionIndex() {
   // yer sınırı: en uzun süredir kullanılmayan videolar silinir
   const files = Object.entries(ix).filter(([, v]) => v && v.f).sort((a, b) => b[1].t - a[1].t);
   let sum = 0;
-  for (const [k, v] of files) { sum += v.n || 0; if (sum > MOTION_MAX && k !== motionKey) { try { fs.unlinkSync(path.join(motionDir(), v.f)); } catch (e) {} delete ix[k]; } }
+  for (const [k, v] of files) { sum += v.n || 0; if (sum > MOTION_MAX && k !== motionKey) { dropMotion(v); delete ix[k]; } }
   try { fs.mkdirSync(motionDir(), { recursive: true }); fs.writeFileSync(path.join(motionDir(), 'index.json'), JSON.stringify(ix)); } catch (e) { log('hareketli kapak dizini yazılamadı ' + e.message); }
 }
-function setMotion(url) { if ((state.motion || '') === url) return; state.motion = url; bc('motion', url); }
+// her albümün iki videosu olur: büyüğü tam ekran / duvar kağıdı, küçüğü widget ve pencere kapağı için (küçük video çok daha az bellek tutar)
+const motionFile = f => f && fs.existsSync(path.join(motionDir(), f)) ? pathToFileURL(path.join(motionDir(), f)).href : '';
+const dropMotion = v => [v.f, v.s].filter(Boolean).forEach(f => { try { fs.unlinkSync(path.join(motionDir(), f)); } catch (e) {} });
+function setMotion(c) {
+  const b = c ? motionFile(c.f) : '', m = b ? { b, s: motionFile(c.s) } : null, id = x => x ? x.b + '|' + x.s : '';
+  if (id(state.motion) === id(m)) return; state.motion = m; bc('motion', m);
+}
 function updateMotion(tr) {
   const k = settings.motionCover ? albumKey(tr) : '';
   if (k && k === motionKey && !motionTimer && !state.motion && tr.art) return startMotion(tr, k);   // kapak görseli sonradan geldi
   if (k && k === motionKey) return;                 // aynı albüm: video kesintisiz sürer
   // aynı şarkının kapağı henüz gelmediyse eskisini gösterme
   motionKey = k; clearTimeout(motionTimer); motionTimer = null;
-  if (!k) return setMotion('');
+  if (!k) return setMotion(null);
   const c = motionIndex()[k];
-  if (c && c.f && fs.existsSync(path.join(motionDir(), c.f))) { c.t = Date.now(); setMotion(pathToFileURL(path.join(motionDir(), c.f)).href); return; }
-  setMotion(''); if (tr.art) startMotion(tr, k);
+  if (c && motionFile(c.f)) { c.t = Date.now(); setMotion(c); if (c.s === undefined && tr.art) startMotion(tr, k); return; }   // eski kayıt: küçük sürüm arkada tamamlanır
+  setMotion(null); if (tr.art) startMotion(tr, k);
 }
 function startMotion(tr, k) {
   const c = motionIndex()[k];
@@ -992,21 +1000,27 @@ async function findMotion(tr, k) {
       } catch (e) { failed++; log('apple music araması ' + e.message); }
     }
     const ix = motionIndex();
-    const none = () => { ix[k] = { f: '', t: Date.now() }; saveMotionIndex(); log('hareketli kapak yok: ' + al); };
+    const none = () => { if (ix[k] && ix[k].f) { ix[k].s = ''; return saveMotionIndex(); } ix[k] = { f: '', t: Date.now() }; saveMotionIndex(); log('hareketli kapak yok: ' + al); };
     if (!master && (failed || (asked && !checked))) throw new Error('bağlantı');   // bağlantı sorunu: "yok" diye kaydetme
     if (!master) return none();
     const px = screen.getPrimaryDisplay(), want = settings.liteActive ? 480 : px.size.height * px.scaleFactor > 1200 ? 1080 : 960;
-    const v = pickVariant(await webText(master), want); if (!v) return none();
-    const vu = new URL(v.u, master).href, list = await webText(vu);
-    const map = (list.match(/#EXT-X-MAP:URI="([^"]+)"/) || [])[1];
-    if (/#EXT-X-KEY/.test(list) || !map || !/\.mp4/.test(map)) return none();
-    const r = await fetch(new URL(map, vu).href, { ...WEB, signal: AbortSignal.timeout(90000) }); if (!r.ok) throw new Error('video ' + r.status);
-    const b = Buffer.from(await r.arrayBuffer()); if (b.length > 40e6 || b.toString('latin1', 4, 8) !== 'ftyp') return none();
-    const f = require('crypto').createHash('sha1').update(k).digest('hex').slice(0, 20) + '.mp4';
-    fs.mkdirSync(motionDir(), { recursive: true }); await fs.promises.writeFile(path.join(motionDir(), f), b);
-    ix[k] = { f, n: b.length, t: Date.now() }; saveMotionIndex();
-    log(`hareketli kapak: ${al} ${v.w}px ${(b.length / 1e6).toFixed(1)} MB ${((Date.now() - t0) / 1000).toFixed(1)} sn`);
-    if (motionKey === k && settings.motionCover) setMotion(pathToFileURL(path.join(motionDir(), f)).href);
+    const m3u = await webText(master), v = pickVariant(m3u, want); if (!v) return none();
+    const have = ix[k] && ix[k].f && motionFile(ix[k].f), sv = pickVariant(m3u, 480), name = require('crypto').createHash('sha1').update(k).digest('hex').slice(0, 20);
+    fs.mkdirSync(motionDir(), { recursive: true });
+    const get = async (x, f) => {
+      const vu = new URL(x.u, master).href, list = await webText(vu), map = (list.match(/#EXT-X-MAP:URI="([^"]+)"/) || [])[1];
+      if (/#EXT-X-KEY/.test(list) || !map || !/\.mp4/.test(map)) return 0;
+      const r = await fetch(new URL(map, vu).href, { ...WEB, signal: AbortSignal.timeout(90000) }); if (!r.ok) throw new Error('video ' + r.status);
+      const b = Buffer.from(await r.arrayBuffer()); if (b.length > 40e6 || b.toString('latin1', 4, 8) !== 'ftyp') return 0;
+      await fs.promises.writeFile(path.join(motionDir(), f), b); return b.length;
+    };
+    const f = have ? ix[k].f : name + '.mp4', n = have ? ix[k].n || 0 : await get(v, f); if (!n) return none();
+    if (!have && motionKey === k && settings.motionCover) setMotion({ f });          // büyüğü hemen göster
+    let s = '', sn = 0;
+    if (sv && sv.w < v.w) { try { sn = await get(sv, name + '-k.mp4'); if (sn) s = name + '-k.mp4'; } catch (e) { log('küçük hareketli kapak ' + e.message); } }
+    ix[k] = { f, s, n: n + sn, t: Date.now() }; saveMotionIndex();
+    log(`hareketli kapak: ${al} ${v.w}px + ${s ? sv.w : 0}px ${((n + sn) / 1e6).toFixed(1)} MB ${((Date.now() - t0) / 1000).toFixed(1)} sn`);
+    if (motionKey === k && settings.motionCover) setMotion(ix[k]);
   } finally { motionBusy.delete(k); }
 }
 async function fetchArt(tr) {
@@ -1421,7 +1435,8 @@ async function reportText() {
   try { gpuInfo = await app.getGPUInfo('basic'); } catch (e) {}
   const dev = (gpuInfo.gpuDevice || []).map(d => `${d.vendorId}:${d.deviceId} ${d.driverVersion || ''}${d.active ? ' (aktif)' : ''}`).join(' | ');
   const ms = app.getAppMetrics();
-  const mb = ms.reduce((a, p) => a + (p.memory.workingSetSize || 0), 0) / 1024;
+  // özel bellek: ortak kütüphaneler her süreçte yeniden sayılmasın (yalnızca Windows'ta var)
+  const own = p => p.memory.privateBytes || p.memory.workingSetSize || 0, mb = ms.reduce((a, p) => a + own(p), 0) / 1024;
   const disp = screen.getAllDisplays().map(d => `${d.size.width}x${d.size.height}@${d.scaleFactor}`).join(', ');
   let tail = ''; try { tail = fs.readFileSync(logPath, 'utf8').split('\n').slice(-80).join('\n'); } catch (e) {}
   const st = { ...settings }; delete st.bounds; delete st.widgetBounds; delete st.origWall;
@@ -1503,9 +1518,10 @@ app.whenReady().then(() => {
   setTimeout(lowerPriority, 4000); setInterval(lowerPriority, 20000);
   setInterval(() => {
     const ms = app.getAppMetrics();
-    const mb = ms.reduce((a, p) => a + (p.memory.workingSetSize || 0), 0) / 1024;
+    // özel bellek: ortak kütüphaneler her süreçte yeniden sayılmasın (yalnızca Windows'ta var)
+    const own = p => p.memory.privateBytes || p.memory.workingSetSize || 0, mb = ms.reduce((a, p) => a + own(p), 0) / 1024;
     const cpu = ms.reduce((a, p) => a + (p.cpu.percentCPUUsage || 0), 0);
-    log(`kaynak: ${ms.length} süreç, ${mb.toFixed(0)} MB, işlemci %${cpu.toFixed(1)} | ` + ms.map(p => p.type[0] + ':' + Math.round(p.memory.workingSetSize / 1024)).join(' '));
+    log(`kaynak: ${ms.length} süreç, ${mb.toFixed(0)} MB, işlemci %${cpu.toFixed(1)} | ` + ms.map(p => p.type[0] + ':' + Math.round(own(p) / 1024)).join(' '));
   }, 30000);
   screen.on('display-metrics-changed', () => { if (alive(islandW)) { islandW.destroy(); makeIsland(); } });
 });

@@ -660,30 +660,58 @@ A.on('init', d => { Object.assign(S, d); useLang(true); applyFont(); applyTrack(
 if (document.fonts) document.fonts.addEventListener('loadingdone', () => { try { relayout(); } catch (e) {} });
 /* ---------- hareketli kapak ----------
    data-motion olan kapakların üstüne sessiz, döngülü video konur; ilk kare hazır olunca yumuşakça belirir.
-   Müzik durunca, pencere görünmezken ya da donmuşken video da durur (işlemci / ekran kartı harcamaz). */
-const motionRun = () => {
-  const go = isPlaying() && !S.frozen && !document.hidden;
-  $$('.mcv').forEach(v => { if (go) { if (v.paused) v.play().catch(() => {}); } else if (!v.paused) v.pause(); });
+   Her video ekran kartında onlarca MB tutar. Bu yüzden: küçük kapakta küçük video oynar; kapak görünmüyorsa ya da müzik
+   bir süredir duruyorsa son kare resim olarak kalır, video tamamen bırakılır ve gerekince kaldığı yerden sürer. */
+const MSMALL = 560;                                        // bu kadar ekran pikseline kadar küçük video yeter
+const motionUrl = c => {
+  const m = S.settings.motionCover !== false && S.motion; if (!m) return '';
+  return m.s && c.offsetWidth * devicePixelRatio <= MSMALL ? m.s : m.b;
 };
+const dropVideo = v => { if (!v) return; v.onplaying = v.onerror = null; v.pause(); v.removeAttribute('src'); v.load(); v.remove(); };
+function motionStop(m, c) {                                // videoyu bırak, son kareyi göster
+  clearTimeout(m.tm); m.tm = null; const v = m.v; if (!v) return; m.v = null; m.t = v.currentTime || 0;
+  if (v.readyState >= 2 && v.classList.contains('on')) {
+    const k = document.createElement('canvas'); k.className = 'mcv on';
+    k.width = k.height = Math.max(2, Math.min(v.videoWidth, Math.round((c.offsetWidth || 400) * devicePixelRatio)));
+    try { k.getContext('2d', { willReadFrequently: true }).drawImage(v, 0, 0, k.width, k.height); if (m.k) m.k.remove(); m.k = k; c.append(k); } catch (e) {}
+  }
+  dropVideo(v);
+}
+function motionStart(m, c) {
+  clearTimeout(m.tm); m.tm = null;
+  if (m.v) { if (m.v.paused) m.v.play().catch(() => {}); return; }
+  if (m.bad) return;
+  const v = m.v = document.createElement('video');
+  Object.assign(v, { className: 'mcv', muted: true, loop: true, playsInline: true, preload: 'auto', disablePictureInPicture: true });
+  v.onplaying = () => { v.classList.add('on'); if (m.k) { const k = m.k; m.k = null; setTimeout(() => k.remove(), 400); } };
+  v.onerror = () => { m.bad = true; m.v = null; v.remove(); };   // oynatılamazsa altındaki durağan kapak görünür
+  v.src = m.u; if (m.t) v.currentTime = m.t;
+  c.append(v); v.play().catch(() => {});
+}
+const motionRun = () => $$('[data-motion]').forEach(c => {
+  const m = c._m; if (!m) return;
+  const seen = !S.frozen && !document.hidden && c.checkVisibility();
+  if (seen && isPlaying()) return motionStart(m, c);
+  if (!m.v) return;
+  if (!m.v.paused) m.v.pause();
+  const w = seen ? 'dur' : 'giz'; if (m.tm && m.why === w) return;
+  clearTimeout(m.tm); m.why = w; m.tm = setTimeout(() => motionStop(m, c), seen ? 12000 : 1500);
+});
 function applyMotion() {
-  const u = (S.settings.motionCover !== false && S.motion) || '';
   $$('[data-motion]').forEach(c => {
-    const old = c.querySelector('.mcv');
-    if (old && old.dataset.u === u) return;
-    if (old) { old.pause(); old.removeAttribute('src'); old.load(); old.remove(); }
-    if (!u) return;
-    const v = document.createElement('video');
-    Object.assign(v, { className: 'mcv', muted: true, loop: true, playsInline: true, preload: 'auto', disablePictureInPicture: true });
-    v.dataset.u = u;
-    v.onplaying = () => v.classList.add('on');
-    v.onerror = () => v.remove();          // oynatılamazsa altındaki durağan kapak görünür
-    v.src = u; c.append(v);
+    const u = motionUrl(c), m = c._m;
+    if ((m ? m.u : '') === u) return;
+    if (m && u && !c.offsetWidth) return;                  // gizli kapağın boyu bilinmez: görününce karar verilir
+    if (m && u && (m.u === S.motion.b || m.u === S.motion.s)) { motionStop(m, c); m.u = u; m.bad = false; return; }   // aynı kapağın öbür boyu: son kare kalır, geçiş belli olmaz
+    if (m) { clearTimeout(m.tm); dropVideo(m.v); if (m.k) m.k.remove(); }
+    c._m = u ? { u, t: 0 } : null;
   });
   motionRun();
 }
-A.on('motion', u => { S.motion = u; applyMotion(); });
-onUpdate(k => { if (k === 'all' || k === 'settings') applyMotion(); else if (k === 'pos') motionRun(); });
+A.on('motion', u => { S.motion = u; $$('[data-motion]').forEach(c => { const m = c._m; if (m && !(u && (m.u === u.b || m.u === u.s))) { clearTimeout(m.tm); dropVideo(m.v); if (m.k) m.k.remove(); c._m = null; } }); applyMotion(); });
+onUpdate(k => { if (k === 'all' || k === 'settings' || k === 'pos') applyMotion(); });
 document.addEventListener('visibilitychange', motionRun);
+addEventListener('resize', () => { clearTimeout(applyMotion.t); applyMotion.t = setTimeout(applyMotion, 500); });
 A.on('freeze', () => setTimeout(motionRun, 0));
 A.on('track', t => { S.track = t; applyTrack(); emit('track'); });
 A.on('pos', p => { S.pos = p; applyColors(); emit('pos'); });
