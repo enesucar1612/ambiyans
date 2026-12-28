@@ -2,19 +2,27 @@
 
 [Türkçe](README.tr.md)
 
-A desktop music companion for Windows that changes with the song playing in Spotify. Colors, background and synced lyrics follow the album cover as soon as the track changes. No login or API key needed.
+A desktop music companion for Windows that changes with the song playing in Spotify. Colors, background and synced lyrics follow the album cover as soon as the track changes. Works without signing in to Spotify.
 
 **[⬇ Download for Windows](https://github.com/enesucar1612/ambiyans/releases/latest/download/Ambiyans-Kurulum.zip)** · Windows 10 / 11 (64-bit) · latest version · 78 MB
 
 Extract the zip and run the installer inside. The app is not code-signed, so Windows may show a warning: click "More info", then "Run anyway".
 
-![Full screen mode](docs/tam-ekran.jpg)
+![Library with cover flow](docs/kitaplik.jpg)
 
-*Playing in the screenshots: Frank Ocean – Nights, Lil Uzi Vert – XO Tour Llif3*
+| Now playing | Quick panels |
+|---|---|
+| ![Now playing](docs/calan.jpg) | ![Look panel](docs/gorunum.jpg) |
+
+**Full screen**
+
+![Full screen mode](docs/tam-ekran.jpg)
 
 ## Features
 
-- **Automatic detection:** Reads the current song from the Windows media session, so you never sign in to Spotify.
+- **Automatic detection:** Reads the current song from the Windows media session, so it works without a Spotify login.
+- **Library:** Browse playlists, albums and the records you listened to with an animated cover flow, search songs and see what plays next. Playlists and search need an optional Spotify connection (Premium); the login token is stored encrypted on your computer.
+- **Two windows:** The new window with a side menu, or the small classic one. Switch any time in settings.
 - **Synced lyrics:** 11 lyric animations with word-by-word highlighting, and 13 fonts.
 - **Colors from the cover:** Interface colors and the blurred background are computed from the cover of each song.
 - **Widget:** Square, horizontal, vertical and bar shapes. It can sit on top of the taskbar.
@@ -28,9 +36,9 @@ Extract the zip and run the installer inside. The app is not code-signed, so Win
 - **One-click updates:** An "Update" button appears when a new version is out. The file is downloaded, verified with its SHA-256 digest and installed in place.
 - **Problem reports:** You see exactly what will be sent, and the report reaches the developer only when you press "Send".
 
-| Main window | Settings |
-|---|---|
-| ![Main window](docs/ana-pencere.jpg) | ![Settings](docs/ayarlar.jpg) |
+**Classic window**
+
+<img src="docs/klasik-pencere.jpg" width="640" alt="Classic window">
 
 **Animated cover**
 
@@ -57,7 +65,7 @@ Extract the zip and run the installer inside. The app is not code-signed, so Win
 | 3D | Three.js / WebGL, esbuild |
 | Windows | PowerShell, C#, WinRT media session (GSMTC), Win32 API |
 | macOS | AppleScript |
-| Data | LRCLIB, Deezer, iTunes, MusicBrainz |
+| Data | Spotify Web API (optional), LRCLIB, Deezer, iTunes, MusicBrainz |
 
 ## How it works
 
@@ -70,7 +78,7 @@ Spotify ──► media.ps1 (WinRT + C#) ──JSON──► main.js ──IPC�
 
 - **Fast song detection:** Instead of polling the media session, a small C# helper watches the title of the Spotify window. When the title changes, the media info is read right away.
 - **The right cover:** A high-resolution cover found online is compared visually with the small one Spotify provides. If they don't match, it isn't used.
-- **Resource use:** Hidden windows are frozen, and animations and videos stop when the music stops. The record room runs only while it is open.
+- **Resource use:** Hidden windows are frozen, and animations stop when the music stops, and cover videos are released from memory when they are not visible. The record room runs only while it is open.
 - **Wallpaper:** The window is placed in the layer behind the desktop icons using Win32.
 
 ## Run from source

@@ -2,19 +2,27 @@
 
 [English](README.md)
 
-Spotify'da çalan şarkıyı algılayıp masaüstünü o şarkıya göre değiştiren müzik uygulaması. Renkler, arka plan ve senkron sözler albüm kapağına göre anında değişir. Hesap girişi ya da API anahtarı gerekmez.
+Spotify'da çalan şarkıyı algılayıp masaüstünü o şarkıya göre değiştiren müzik uygulaması. Renkler, arka plan ve senkron sözler albüm kapağına göre anında değişir. Spotify'a giriş yapmadan da çalışır.
 
 **[⬇ Windows için indir](https://github.com/enesucar1612/ambiyans/releases/latest/download/Ambiyans-Kurulum.zip)** · Windows 10 / 11 (64 bit) · en son sürüm · 78 MB
 
 Zip dosyasını ayıkla, içindeki kurulum dosyasını aç. Uygulama imzalı olmadığı için Windows uyarı gösterebilir: "Ek bilgi" → "Yine de çalıştır".
 
-![Tam ekran modu](docs/tam-ekran.jpg)
+![Kapak akışlı kitaplık](docs/kitaplik.jpg)
 
-*Görüntülerde çalanlar: Frank Ocean – Nights, Lil Uzi Vert – XO Tour Llif3*
+| Çalan şarkı | Hızlı paneller |
+|---|---|
+| ![Çalan şarkı](docs/calan.jpg) | ![Görünüm paneli](docs/gorunum.jpg) |
+
+**Tam ekran**
+
+![Tam ekran modu](docs/tam-ekran.jpg)
 
 ## Özellikler
 
-- **Otomatik algılama:** Çalan şarkı Windows'un medya oturumundan okunur, Spotify'a giriş yapmak gerekmez.
+- **Otomatik algılama:** Çalan şarkı Windows'un medya oturumundan okunur, Spotify'a giriş yapmadan çalışır.
+- **Kitaplık:** Çalma listeleri, albümler ve dinlenen plaklar animasyonlu kapak akışıyla gezilir, şarkı aranır, sıradaki şarkılar görülür. Listeler ve arama için isteğe bağlı Spotify bağlantısı (Premium) gerekir, giriş bilgisi bilgisayarda şifreli saklanır.
+- **İki pencere:** Sol menülü yeni pencere ya da küçük klasik pencere. Ayarlardan istenince değiştirilir.
 - **Senkron sözler:** Kelime kelime vurgulanan 11 söz animasyonu, 13 yazı tipi.
 - **Kapaktan renk paleti:** Arayüz renkleri ve bulanık arka plan her şarkıda kapaktan hesaplanır.
 - **Widget:** Kare, yatay, dikey ve bar şekilleri. Görev çubuğunun üstünde durabilir.
@@ -28,9 +36,9 @@ Zip dosyasını ayıkla, içindeki kurulum dosyasını aç. Uygulama imzalı olm
 - **Tek tıkla güncelleme:** Yeni sürüm çıkınca uygulamada "Güncelle" düğmesi görünür. Dosya indirilir, SHA-256 özetiyle doğrulanır ve aynı yere kurulur.
 - **Sorun raporu:** Kullanıcı neyin gönderileceğini görür, "Gönder"e basınca rapor geliştiriciye ulaşır.
 
-| Ana pencere | Ayarlar |
-|---|---|
-| ![Ana pencere](docs/ana-pencere.jpg) | ![Ayarlar](docs/ayarlar.jpg) |
+**Klasik pencere**
+
+<img src="docs/klasik-pencere.jpg" width="640" alt="Klasik pencere">
 
 **Hareketli kapak**
 
@@ -57,7 +65,7 @@ Zip dosyasını ayıkla, içindeki kurulum dosyasını aç. Uygulama imzalı olm
 | 3D | Three.js / WebGL, esbuild |
 | Windows | PowerShell, C#, WinRT medya oturumu (GSMTC), Win32 API |
 | macOS | AppleScript |
-| Veri | LRCLIB, Deezer, iTunes, MusicBrainz |
+| Veri | Spotify Web API (isteğe bağlı), LRCLIB, Deezer, iTunes, MusicBrainz |
 
 ## Nasıl çalışıyor?
 
@@ -70,7 +78,7 @@ Spotify ──► media.ps1 (WinRT + C#) ──JSON──► main.js ──IPC�
 
 - **Hızlı şarkı algılama:** Medya bilgisini sürekli sorgulamak yerine küçük bir C# yardımcısı Spotify penceresinin başlığını izler. Başlık değişince medya bilgisi hemen okunur.
 - **Doğru kapak:** İnternetten bulunan yüksek çözünürlüklü kapak, Spotify'ın verdiği küçük kapakla görsel olarak karşılaştırılır. Uyuşmuyorsa kullanılmaz.
-- **Kaynak kullanımı:** Görünmeyen pencereler dondurulur, müzik durunca animasyonlar ve videolar durur. Plak odası yalnızca açıkken çalışır.
+- **Kaynak kullanımı:** Görünmeyen pencereler dondurulur, müzik durunca animasyonlar durur, görünmeyen kapak videoları bellekten bırakılır. Plak odası yalnızca açıkken çalışır.
 - **Duvar kağıdı:** Pencere, Win32 ile masaüstü simgelerinin arkasındaki katmana yerleştirilir.
 
 ## Kaynaktan çalıştırma
