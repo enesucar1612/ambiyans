@@ -27,26 +27,29 @@ svg { display: block; }
 /* katmanlar küçük <canvas> (120-320px): ekran kartı bu küçük dokuyu büyütür, dev doku tutmaz */
 .fx canvas { display: block; object-fit: cover; background: var(--c1);
   position: absolute; left: 50%; top: 50%; width: 42vmax; height: 42vmax;
-  transform: translate(-50%, -50%) scale(var(--fs, 4)) rotate(0deg); animation: fxr 140s steps(3360) infinite; will-change: transform; }
+  transform: translate(-50%, -50%) scale(var(--fs, 4)) rotate(0deg); animation: fxr 140s linear infinite; will-change: transform; }
 .fx canvas:first-child { width: 48vmax; height: 48vmax; }
 /* üstteki katmanların yumuşak kenarı tuvalin içine çizilir (CSS maskesi ekranda büyük bir ara yüzey açardı) */
-.fx canvas + canvas { width: 30vmax; height: 30vmax; left: 30%; top: 70%; opacity: .6; animation: fxr2 110s steps(2640) infinite; background: transparent; }
-.fx canvas + canvas + canvas { left: 72%; top: 28%; opacity: .45; animation-duration: 160s; animation-timing-function: steps(3840); animation-direction: reverse; }
+.fx canvas + canvas { width: 30vmax; height: 30vmax; left: 30%; top: 70%; opacity: .6; animation: fxr2 110s linear infinite; background: transparent; }
+.fx canvas + canvas + canvas { left: 72%; top: 28%; opacity: .45; animation-duration: 160s; animation-direction: reverse; }
 .fx::after { content: ''; position: absolute; inset: 0; background: radial-gradient(120% 90% at 50% 40%, transparent, rgb(0 0 0 / .45)); }
 @keyframes fxr { to { transform: translate(-50%, -50%) scale(var(--fs, 4)) rotate(360deg); } }
 @keyframes fxr2 { 0% { transform: translate(-50%, -50%) scale(calc(var(--fs, 4) * 1.12)) rotate(0deg); } 50% { transform: translate(-45%, -55%) scale(calc(var(--fs, 4) * 1.18)) rotate(180deg); } 100% { transform: translate(-50%, -50%) scale(calc(var(--fs, 4) * 1.12)) rotate(360deg); } }
 /* müzik çalmıyorsa arka plan durur: boşta neredeyse hiç kaynak harcamaz */
-:root:not(.playing) .fx canvas { animation-play-state: paused; }
+:root:not(.playing) .fx canvas { animation-play-state: paused !important; }   /* !important: belirgin arka planın kendi animasyon kuralı bunu eziyordu, duraklatınca da çiziyordu */
 /* belirgin arka plan: dönmez. Kapak ekranı kaplar, çok yavaş yakınlaşıp uzaklaşır (Ken Burns), üstünde yumuşak ışık süzülür */
 .vivid .fx canvas:first-child { width: 100vw; height: 100vh;
-  animation: kb 46s steps(1104) infinite alternate; }
+  animation: kb 46s linear infinite alternate; }
 .vivid .fx canvas + canvas { display: none; }
 .vivid .fx::before { content: ''; position: absolute; inset: -20%; z-index: 1; pointer-events: none;
-  background: radial-gradient(40% 35% at 30% 30%, rgb(255 255 255 / .10), transparent 70%); animation: light 30s steps(720) infinite alternate; }
+  background: radial-gradient(40% 35% at 30% 30%, rgb(255 255 255 / .10), transparent 70%); animation: light 30s linear infinite alternate; }
 .vivid .fx::after { background: radial-gradient(120% 90% at 50% 45%, transparent 40%, rgb(0 0 0 / .45)), linear-gradient(rgb(0 0 0 / .05), rgb(0 0 0 / .3)); z-index: 2; }
 @keyframes kb { from { transform: translate(-50%, -50%) scale(1.08); } to { transform: translate(-48.5%, -51%) scale(1.18); } }
 @keyframes light { to { transform: translate(25%, 18%); } }
 :root:not(.playing) .fx::before { animation-play-state: paused; }
+/* müzik duraklatılınca sözlerin sürekli hareketleri de olduğu yerde bekler (giriş hareketleri değil: yazı görünmez kalmasın) */
+:root:not(.playing) :is(.bl.in .ch, .wv .ch, .ly-grad .gr span) { animation-play-state: paused; }
+:root:not(.playing) .ly-gl .cl em { animation: none; }
 .cover { background: var(--art) center/cover, linear-gradient(135deg, #2a2a2a, #111); transition: filter .8s ease, background-image .18s linear; }
 .idle .cover { filter: grayscale(1); }
 /* hareketli kapak videosu: durağan kapağın tam üstünde */
@@ -89,19 +92,21 @@ svg { display: block; }
 .t { font-weight: 700; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; letter-spacing: -.01em; }
 .a { opacity: .7; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 
-/* ---------- sözler ---------- */
+/* ---------- sözler ----------
+   Yalnızca renk / saydamlık / bulanıklık değiştiren geçişler steps() ile saniyede ~30 adımda boyanır (gözle ayırt edilmez, her kelimede
+   144 kez yeniden boyama olmaz). Yer değiştiren hareketler (transform) ekranın tam hızında akar. */
 .ly { position: relative; overflow: hidden; --ls: 28px; }
 .ly .est { position: absolute; top: 6px; right: 10px; z-index: 2; font-size: 11px; font-weight: 600; opacity: .5; padding: 2px 8px; border-radius: 99px; background: rgb(0 0 0 / .3); }
 .ly .msg { position: absolute; inset: 0; display: grid; place-items: center; text-align: center; opacity: .55; font-size: calc(var(--ls) * .55); padding: 0 16px; }
 /* akış */
 .ly-lines { position: absolute; left: 0; right: 0; top: 0; transition: transform .7s cubic-bezier(.2, .8, .2, 1); padding: 0 6%; }
 .ly-lines p { margin: 0; padding: calc(var(--ls) * .28) 0; font-weight: 800; font-size: var(--ls); line-height: 1.15; letter-spacing: -.02em;
-  transform-origin: left center; transition: opacity .6s, filter .6s, transform .6s; opacity: .25; filter: blur(2px); }
+  transform-origin: left center; transition: opacity .6s steps(18), filter .6s steps(18), transform .6s; opacity: .25; filter: blur(2px); }
 .ly-lines p.on { opacity: 1; filter: none; transform: scale(1.04); }
 /* etkin satır %4 büyüdüğü için satırlar biraz dar tutulur: sağ kenardan taşmasın */
 .ly-lines p { max-width: 96%; }
 .ly.center .ly-lines p { margin-left: auto; margin-right: auto; transform-origin: center; }
-.ly-lines p span { transition: opacity .25s, color .25s; opacity: .4; }
+.ly-lines p span { transition: opacity .25s steps(8), color .25s steps(8); opacity: .4; }
 .ly-lines p.on span.w { opacity: 1; }
 .ly-lines p.on span.cur { color: var(--hl); }
 .ly-lines p:not(.on) span { opacity: 1; }
@@ -117,6 +122,10 @@ svg { display: block; }
 .ly-big .cw.pop { animation: pop .42s cubic-bezier(.2, 1.6, .4, 1); }
 .ly-big .cw { will-change: transform, opacity; }
 @keyframes pop { from { transform: scale(.55) translateY(20%); opacity: 0; filter: blur(8px); } to { transform: none; opacity: 1; filter: none; } }
+/* bulanıklık ayrı bir animasyonda: tarayıcı bulanıklığı hareketle birlikte ekran kartına devredemiyor, birlikteyken her karede sayfa
+   yeniden hesaplanıyordu. Hareket tam hızda ekran kartında akar, bulanıklık saniyede ~30 adımda değişir */
+@keyframes blr8 { from { filter: blur(8px); } to { filter: blur(0); } }
+@keyframes blr10 { from { filter: blur(10px); } to { filter: blur(0); } }
 /* glitch */
 .ly-gl { position: absolute; inset: 0; display: flex; flex-direction: column; justify-content: center; padding: 0 7%; font-family: 'JetBrains Mono', Consolas, monospace; }
 .ly-gl .cl { font-weight: 800; font-size: var(--ls); line-height: 1.15; text-transform: lowercase; color: #fff;
@@ -139,15 +148,15 @@ svg { display: block; }
 @keyframes flyOut { to { transform: translate(-50%, -50%) translateZ(520px) rotate(var(--rz)); opacity: 0; filter: blur(10px); } }
 /* poster */
 .ly-poster { position: absolute; inset: 0; display: grid; place-items: center; overflow: hidden; padding: 4%; }
-.ly-poster .pin { display: flex; flex-direction: column; align-items: center; line-height: .92; text-align: center; animation: slam .5s cubic-bezier(.2, 1.4, .4, 1); max-width: 100%; }
-.ly-poster .pw { font-weight: 900; text-transform: uppercase; letter-spacing: -.03em; color: transparent; -webkit-text-stroke: 1.5px rgb(255 255 255 / .55); transition: color .2s, -webkit-text-stroke-color .2s; max-width: 100%; overflow-wrap: anywhere; }
+.ly-poster .pin { display: flex; flex-direction: column; align-items: center; line-height: .92; text-align: center; animation: slam .5s cubic-bezier(.2, 1.4, .4, 1), blr8 .5s steps(15); max-width: 100%; }
+.ly-poster .pw { font-weight: 900; text-transform: uppercase; letter-spacing: -.03em; color: transparent; -webkit-text-stroke: 1.5px rgb(255 255 255 / .55); transition: color .2s steps(6), -webkit-text-stroke-color .2s steps(6); max-width: 100%; overflow-wrap: anywhere; }
 .ly-poster .pw.on { color: #fff; -webkit-text-stroke-color: transparent; }
 .ly-poster .pw.odd.on { color: var(--hl); }
-@keyframes slam { from { transform: scale(1.5); opacity: 0; filter: blur(8px); } }
+@keyframes slam { from { transform: scale(1.5); opacity: 0; } }
 /* neon */
 .ly-neon { position: absolute; inset: 0; display: grid; place-items: center; padding: 0 7%; text-align: center; }
 .ly-neon .nl { margin: 0; font-weight: 300; font-size: calc(var(--ls) * 1.25); line-height: 1.2; letter-spacing: .01em; animation: flicker 1s steps(1) both; }
-.ly-neon .nl span { color: rgb(255 255 255 / .38); transition: color .25s, text-shadow .25s; }
+.ly-neon .nl span { color: rgb(255 255 255 / .38); transition: color .25s steps(8), text-shadow .25s steps(8); }
 .ly-neon .nl span.on { color: #fff; text-shadow: 0 0 3px rgb(255 255 255 / .8), 0 0 calc(var(--ls) * .4) color-mix(in srgb, var(--hl) 70%, transparent), 0 0 calc(var(--ls) * 1.1) color-mix(in srgb, var(--hl) 35%, transparent); }
 @keyframes flicker { 0% { opacity: 0; } 10% { opacity: 1; } 15% { opacity: .2; } 25% { opacity: 1; } 32% { opacity: .4; } 40%, 100% { opacity: 1; } }
 /* nefes */
@@ -158,11 +167,12 @@ svg { display: block; }
 .bl .ch, .sl .ch { display: inline-block; }
 .ly-breath .bl { font-weight: 700; font-size: calc(var(--ls) * 1.15); line-height: 1.25; transition: opacity .8s, filter .8s, transform .8s; }
 .ly-breath .bl.out { opacity: 0; filter: blur(14px); transform: scale(1.12); }
-.ly-breath .bl .ch { animation: breathe 3.2s ease-in-out infinite, bin .7s ease-out both; animation-delay: calc(var(--i) * 45ms), calc(var(--i) * 25ms); }
+.ly-breath .bl .ch { animation: breathe 3.2s ease-in-out infinite, binb .7s ease-out both; animation-delay: calc(var(--i) * 45ms), calc(var(--i) * 25ms); }
 /* giriş bitince harf başına bulanıklık animasyonu bırakılır, yalnızca nefes sürer (aynı görünüm, yarı yük) */
 .ly-breath .bl.in .ch { animation: breathe 3.2s ease-in-out infinite; animation-delay: calc(var(--i) * 45ms); }
 @keyframes breathe { 50% { transform: translateY(-.12em) scale(1.06); opacity: .75; } }
-@keyframes bin { from { opacity: 0; filter: blur(10px); transform: scale(.6); } }
+@keyframes bin { from { opacity: 0; transform: scale(.6); } }
+@keyframes binb { from { opacity: 0; filter: blur(10px); transform: scale(.6); } }
 /* kırılma */
 .ly-shatter { position: absolute; inset: 0; }
 .ly-shatter .sl { font-weight: 900; font-size: calc(var(--ls) * 1.3); line-height: 1.15; letter-spacing: -.02em; }
@@ -184,16 +194,16 @@ svg { display: block; }
 .ly-shatter .sl .ch { text-shadow: 0 2px 10px rgb(0 0 0 / .45); }
 /* dalga */
 .ly-wave { position: absolute; inset: 0; }
-.ly-wave .wv { position: absolute; inset: 0; margin: 0; display: flex; align-items: center; justify-content: center; padding: 0 7%; text-align: center; font-weight: 800; font-size: calc(var(--ls) * 1.2); line-height: 1.3; animation: bin .5s ease-out both; }
-.wv .wd { display: inline-block; white-space: nowrap; opacity: .55; transition: opacity .25s; }
+.ly-wave .wv { position: absolute; inset: 0; margin: 0; display: flex; align-items: center; justify-content: center; padding: 0 7%; text-align: center; font-weight: 800; font-size: calc(var(--ls) * 1.2); line-height: 1.3; animation: bin .5s ease-out both, blr10 .5s steps(15); }
+.wv .wd { display: inline-block; white-space: nowrap; opacity: .55; transition: opacity .25s steps(8); }
 .wv .wd.on { opacity: 1; }
 .wv .wd.cur .ch { color: var(--hl); text-shadow: var(--glow); }
 .wv .ch { display: inline-block; color: #fff; animation: wave 1.8s ease-in-out infinite; animation-delay: calc(var(--i) * -90ms); }
 @keyframes wave { 50% { transform: translateY(-.22em); } }
 /* gradyan */
 .ly-grad { position: absolute; inset: 0; display: grid; place-items: center; padding: 0 7%; text-align: center; filter: drop-shadow(0 2px 8px rgb(0 0 0 / .45)); }
-.ly-grad .gr { margin: 0; font-weight: 900; font-size: calc(var(--ls) * 1.45); line-height: 1.1; letter-spacing: -.03em; animation: bin .5s ease-out both; }
-.ly-grad .gr span { background: linear-gradient(90deg, #fff, var(--hl), #fff, var(--hl2), #fff) 0 0 / 300% 100%; -webkit-background-clip: text; background-clip: text; color: transparent; animation: shine 7s linear infinite; opacity: .3; transition: opacity .25s; }
+.ly-grad .gr { margin: 0; font-weight: 900; font-size: calc(var(--ls) * 1.45); line-height: 1.1; letter-spacing: -.03em; animation: bin .5s ease-out both, blr10 .5s steps(15); }
+.ly-grad .gr span { background: linear-gradient(90deg, #fff, var(--hl), #fff, var(--hl2), #fff) 0 0 / 300% 100%; -webkit-background-clip: text; background-clip: text; color: transparent; animation: shine 7s linear infinite; opacity: .3; transition: opacity .25s steps(8); }
 .ly-grad .gr span.on { opacity: 1; }
 @keyframes shine { to { background-position: 300% 0; } }
 /* yığın */
@@ -202,7 +212,7 @@ svg { display: block; }
   font-size: calc(var(--ls) * (1.35 - var(--d) * .17)); opacity: calc(1 - var(--d) * .24); transition: bottom .6s cubic-bezier(.2, .8, .2, 1), font-size .6s, opacity .6s, color .6s; color: #fff; }
 .ly.center .ly-stack p { text-align: center; }
 .ly-stack p.new { opacity: 0; bottom: 10%; }
-.ly-stack p span { opacity: .45; transition: opacity .2s; }
+.ly-stack p span { opacity: .45; transition: opacity .2s steps(6); }
 .ly-stack p.top span.on { opacity: 1; color: var(--hl); text-shadow: var(--glow); }
 .ly-stack p:not(.top) span { opacity: 1; }
 
@@ -215,7 +225,7 @@ svg { display: block; }
 .lite .ly { --glow: 0 2px 8px rgb(0 0 0 / .5); }
 .lite .ly-lines p { filter: none !important; }
 /* renk ve bulanıklık geçişleri her karede yeniden çizim ister: hafif modda yalnızca ekran kartının ucuza yaptığı opaklık/hareket kalır */
-.lite .ly-lines p { transition-property: opacity, transform; }
+.lite .ly-lines p { transition-property: opacity, transform; transition-timing-function: steps(18), ease; }
 .lite .ly-lines p span, .lite .wv .wd, .lite .ly-neon .nl span, .lite .ly-stack p { transition-property: opacity, transform, bottom, font-size; }
 .lite .big, .lite .ly-breath .bl .ch, .lite .wv .ch, .lite .ly-grad .gr span { animation: none !important; }
 .lite .ly-grad { filter: none; }

@@ -57,7 +57,7 @@ function readable(o, minL, maxL, maxS) {
 }
 function palette(img) {
   const c = document.createElement('canvas'); c.width = c.height = 48;
-  const x = c.getContext('2d'); x.drawImage(img, 0, 0, 48, 48);
+  const x = c.getContext('2d', { willReadFrequently: true }); x.drawImage(img, 0, 0, 48, 48);   // pikseller okunacak: ekran kartından geri okuma beklenmez
   const d = x.getImageData(0, 0, 48, 48).data, m = new Map();
   for (let i = 0; i < d.length; i += 4) {
     const k = (d[i] >> 4) << 8 | (d[i + 1] >> 4) << 4 | (d[i + 2] >> 4);
@@ -200,12 +200,25 @@ function paintFx() {
   const key = (idle ? 'g' : 'n') + (vivid ? 'v' : 's') + FX.id;
   if (key === FX.key) return; FX.key = key;
   const v = (vivid ? 'v' : 's') + (idle ? 'g' : ''); fxVariant(v);
-  const base = FX.src[v];
-  cs.forEach((c, k) => {
-    const img = k === 0 ? base : FX.soft[v];
-    c.width = img.width; c.height = img.height;
-    c.getContext('2d').drawImage(img, 0, 0);
-  });
+  const base = FX.src[v], next = cs.map((c, k) => k === 0 ? base : FX.soft[v]);
+  const put = (c, img) => { c.width = img.width; c.height = img.height; c.getContext('2d').drawImage(img, 0, 0); };
+  clearInterval(FX.t);
+  // ilk çizimde, görünmeyen pencerede ve hafif modda doğrudan; şarkı değişince eski renklerden yenisine yumuşak geçiş
+  const soft = FX.shown && !document.hidden && !S.frozen && !R.classList.contains('lite'); FX.shown = true;
+  if (!soft) return cs.forEach((c, k) => put(c, next[k]));
+  // tuvaller küçük (120-320 px) olduğu için geçiş ucuzdur; 0,5 sn, saniyede 30 adım
+  const old = cs.map(c => { const o = document.createElement('canvas'); o.width = c.width; o.height = c.height; o.getContext('2d').drawImage(c, 0, 0); return o; });
+  const t0 = performance.now();
+  FX.t = setInterval(() => {
+    const p = Math.min(1, (performance.now() - t0) / 500), e = p * p * (3 - 2 * p);
+    if (p === 1) { clearInterval(FX.t); return cs.forEach((c, k) => put(c, next[k])); }
+    cs.forEach((c, k) => {
+      const n = next[k]; if (c.width !== n.width) { c.width = n.width; c.height = n.height; }
+      const x = c.getContext('2d'), w = c.width, h = c.height;
+      x.globalCompositeOperation = 'copy'; x.globalAlpha = 1 - e; x.drawImage(old[k], 0, 0, w, h);
+      x.globalCompositeOperation = 'lighter'; x.globalAlpha = e; x.drawImage(n, 0, 0, w, h);
+    });
+  }, 1000 / 30);
 }
 function prepareFx(im) {
   if (!$$('.fx canvas').length) return;
@@ -226,7 +239,7 @@ const ALBUM_HL = [{ artist: /playboi carti/i, album: /^whole lotta red\b/i, hue:
 function albumTint(im, t, pal) {
   const r = ALBUM_HL.find(x => x.artist.test(t.artist) && x.album.test(t.album)); if (!r) return pal;
   // renk kapaktaki yazının kendisinden alınır
-  const c = document.createElement('canvas'); c.width = c.height = 160; const x = c.getContext('2d'); x.drawImage(im, 0, 0, 160, 160);
+  const c = document.createElement('canvas'); c.width = c.height = 160; const x = c.getContext('2d', { willReadFrequently: true }); x.drawImage(im, 0, 0, 160, 160);
   const d = x.getImageData(0, 0, 160, 160).data; const px = [];
   for (let i = 0; i < d.length; i += 4) if (r.hue([d[i], d[i + 1], d[i + 2]])) px.push([d[i], d[i + 1], d[i + 2]]);
   px.sort((a, b) => (b[0] - b[1] - b[2]) - (a[0] - a[1] - a[2]));
@@ -578,8 +591,28 @@ function bindCommon() {
   }, 250);
 }
 
+/* ---------- ortak kare ritmi ----------
+   Hiç durmayan animasyonlar (kapağın süzülmesi, dönen plak, arka plan, ekolayzer) çok yavaştır ama 144 Hz ekranda tüm pencereyi
+   saniyede 144 kez çizdiriyordu. Hepsi aynı 30 kare/sn ritmine oturtulur: hareket aynı kalır, aradaki kareler çizilmez.
+   Söz geçişleri ve açılışlar (bir kez oynayanlar) dokunulmadan ekranın tam hızında akar. */
+const BEAT = 1000 / 30;
+let beatT = 0;
+const beat = () => { if (!beatT) beatT = setTimeout(() => {
+  beatT = 0;
+  for (const a of document.getAnimations()) {
+    if (!a.effect || !(a instanceof CSSAnimation)) continue;
+    const t = a.effect.getTiming(); if (t.iterations !== Infinity) continue;
+    if (t.easing === 'linear') a.effect.updateTiming({ easing: `steps(${Math.max(1, Math.round(t.duration / BEAT))})` });
+    // adımlar aynı anda atılsın diye başlangıç en yakın ortak ana kaydırılır (en çok 17 ms)
+    if (a.playState === 'running' && a.startTime !== null) { const s = a.startTime + t.delay, q = Math.round(s / BEAT) * BEAT; if (Math.abs(q - s) > .5) a.startTime += q - s; }
+  }
+}, 80); };
+document.addEventListener('animationstart', beat);
+// duraklatılıp sürdürülen animasyonların ritmi kayar: yeniden hizalanır
+let beatOn = null; onUpdate(k => { const p = isPlaying() + '' + !!S.frozen; if (p !== beatOn) { beatOn = p; beat(); } });
+
 // başka uygulama ekranı kaplarken her şey durur (animasyonlar ve zamanlayıcılar)
-A.on('freeze', v => { S.frozen = !!v; R.classList.toggle('frozen', S.frozen); });
+A.on('freeze', v => { S.frozen = !!v; R.classList.toggle('frozen', S.frozen); beat(); });
 
 /* ---------- akıcılık bekçisi ----------
    Performans "Otomatik"teyken pencere sürekli takılıyorsa (uzun kareler) ana sürece haber verilir ve

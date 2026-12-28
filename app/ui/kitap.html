@@ -124,6 +124,8 @@ body { display: flex; flex-direction: column; --w: clamp(150px, calc(46vh - 88px
 .toast { position: fixed; left: 50%; bottom: 92px; transform: translate(-50%, 20px); opacity: 0; z-index: 9; padding: 9px 15px; border-radius: 99px; background: rgb(0 0 0 / .82); font-size: 13px; transition: .3s; pointer-events: none; } .toast.on { opacity: 1; transform: translate(-50%, 0); }
 @media (max-height: 680px) { .hd h1 { font-size: 26px; } .hd { height: 62px; } }
 @media (prefers-reduced-motion: reduce) { .sg, .al { animation: none; } }
+/* pencere arkadayken gelen satırlar giriş hareketi beklemeden görünür (duraklatılınca saydam kalıyorlardı) */
+.frozen :is(.sg, .al, .pan) { animation: none !important; }
 </style>
 </head>
 <body>

@@ -71,10 +71,12 @@ function isFrozenFor(w) {
   // Yalnızca tam ekran oyun / videoda durur (widget "hep üstte" ise o zaman da durmaz).
   if (w === islandW) return coverState === 2;
   if (w === widgetW) return coverState === 2 && !settings.widgetTop;
+  // yeni pencere ikinci ekrandaysa ana ekranı kaplayan uygulama onu örtmez: çalışmaya devam eder
+  if (w === kitapW && coverState > 0) return screen.getDisplayMatching(w.getBounds()).id === screen.getPrimaryDisplay().id || fullOn || alive(roomW);
   if (coverState > 0) return true;
   return (w === wallW || w === mainW || w === kitapW) && (fullOn || alive(roomW));
 }
-function applyFreeze() { [wallW, mainW, islandW, widgetW].filter(alive).forEach(w => w.webContents.send('freeze', isFrozenFor(w))); }
+function applyFreeze() { [wallW, mainW, kitapW, islandW, widgetW].filter(alive).forEach(w => w.webContents.send('freeze', isFrozenFor(w))); }
 function setCovered(st) {
   if (st === coverState) return;
   coverState = st;
@@ -1310,6 +1312,7 @@ function openKitap() {
   kitapW = mk('kitap.html', { width, height, x: Math.round(wa.x + (wa.width - width) / 2), y: Math.round(wa.y + (wa.height - height) / 2), minWidth: 820, minHeight: 600, frame: false, throttle: true, backgroundColor: '#0b0b0b', title: 'Ambiyans', icon: path.join(__dirname, 'icon.png') });
   kitapW.once('ready-to-show', () => { kitapW.show(); if (alive(mainW)) mainW.destroy(); });   // tek pencere açık kalır, bellek boşa gitmez
   kitapW.on('resized', () => { const b = kitapW.getBounds(); settings.kitapSize = { width: b.width, height: b.height }; saveSettings(); });
+  kitapW.on('moved', () => { if (alive(kitapW)) kitapW.webContents.send('freeze', isFrozenFor(kitapW)); });     // öbür ekrana taşınınca donma durumu yeniden bakılır
   kitapW.on('closed', () => { kitapW = null; if (!app.isQuitting && !(alive(mainW) && mainW.isVisible())) hintTray(); });
 }
 ipcMain.handle('records:list', () => records);
